@@ -1,6 +1,6 @@
 # 控制端插件协议 v1
 
-[Go SDK](../pkg/plugin/rpc.go) 和 [MySQL 实现](../cmd/ed-mysql/main.go) 采用 JSON-RPC 2.0。每次 CLI 命令启动一个受信进程，生命周期内顺序调用。控制端先验签、校验全部制品，再按组件类型、控制端 OS 和架构选择可执行文件。例如 mysql-plugin-linux-arm64。类型来自 spec.components，核心不按数据库名称调度。
+[Go SDK](../pkg/plugin/rpc.go) 和 [MySQL 实现](../internal/plugins/mysql/main.go) 采用 JSON-RPC 2.0。控制端验签后根据 spec.components 的类型从编译期注册表选择处理器，以同一个 easydeploy 文件启动子进程。插件实现随控制端统一构建和升级。
 
 插件与部署者权限相同。进程隔离没有沙箱保证，只有信任发布者时才可使用该包。密钥内容由插件在运行时按引用读取，不经 argv、计划或 RPC 结果传递。插件禁止直接写 SQLite。
 

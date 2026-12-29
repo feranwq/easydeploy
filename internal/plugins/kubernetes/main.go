@@ -1,4 +1,4 @@
-package main
+package kubernetes
 
 import (
 	"encoding/json"
@@ -264,9 +264,9 @@ func (c *cluster) plan() ([]string, error) {
 	}
 	return steps, nil
 }
-func main() {
+func New() plugin.Handler {
 	c := new(cluster)
-	plugin.Serve(os.Stdin, os.Stdout, func(method string, p plugin.Request) (plugin.Result, error) {
+	return func(method string, p plugin.Request) (plugin.Result, error) {
 		r := plugin.Result{Name: "kubernetes"}
 		var e error
 		switch method {
@@ -300,5 +300,5 @@ func main() {
 			e = errors.New("unknown method")
 		}
 		return r, e
-	})
+	}
 }

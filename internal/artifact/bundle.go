@@ -171,3 +171,19 @@ func (b Bundle) Open(hash string) (*os.File, error) {
 	}
 	return os.Open(path)
 }
+
+// CacheBuiltin stages controller-owned resources outside the signed input manifest.
+func (b Bundle) CacheBuiltin(data []byte) (string, error) {
+	if b.cache == "" {
+		return "", errors.New("missing asset cache")
+	}
+	h := Sum(data)
+	path := filepath.Join(b.cache, h)
+	if e := WriteNew(path, data); e != nil && !os.IsExist(e) {
+		return "", e
+	}
+	if got, e := digest(path); e != nil || got != h {
+		return "", errors.New("corrupt built-in asset")
+	}
+	return h, nil
+}

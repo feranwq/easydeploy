@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"easydeploy/internal/mysqlrouter"
 	"easydeploy/internal/resource"
 	"encoding/json"
 	"fmt"
@@ -15,6 +16,17 @@ import (
 )
 
 func main() {
+	// These argument lists match the installed Valkey and MySQL service units.
+	if len(os.Args) == 2 && os.Args[1] == "runtime.conf" {
+		valkeyProxy()
+		return
+	}
+	if len(os.Args) == 3 && os.Args[1] == "proxy" && os.Args[2] == "-" {
+		if mysqlrouter.Serve() != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "version" {
 		fmt.Printf("runner %s protocol=%d linux/%s\n", api.Version, api.Protocol, runtime.GOARCH)
 		return

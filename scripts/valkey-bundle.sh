@@ -22,7 +22,6 @@ for arch in arm64 amd64; do
  tar -xzf "$archive" -C "$tmp"
  cp "$tmp/$name/bin/valkey-server" "$tmp/input/valkey-server-9.2.2-$arch"
  cp "$tmp/$name/share/LICENSE" "$tmp/input/VALKEY-LICENSE"
- cp "$root/dist/ed-proxy-$arch" "$tmp/input/"
 done
 "$root/dist/easydeploy" bundle build "$tmp/input" "$2" "$3"
 "$root/dist/easydeploy" bundle verify "$2" "$3.pub"

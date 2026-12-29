@@ -1,4 +1,4 @@
-package main
+package mysql
 
 import (
 	"context"
@@ -12,7 +12,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 
 	"easydeploy/internal/config"
 	"easydeploy/pkg/plugin"
@@ -237,17 +236,7 @@ func (c *cluster) handle(method string, p plugin.Request) (plugin.Result, error)
 	}
 	return r, e
 }
-func main() {
-	if len(os.Args) == 3 && os.Args[1] == "proxy" {
-		if proxy() != nil {
-			os.Exit(1)
-		}
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
-	defer cancel()
-	c := cluster{ctx: ctx}
-	if plugin.Serve(os.Stdin, os.Stdout, c.handle) != nil {
-		os.Exit(1)
-	}
+func New() plugin.Handler {
+	c := &cluster{ctx: context.Background()}
+	return c.handle
 }

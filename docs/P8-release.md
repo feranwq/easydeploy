@@ -1,6 +1,6 @@
 # 离线发布流程
 
-GitHub Releases 仅托管项目自研工具和校验清单，最终介质由使用方本地生成。先核实源码标签和 release/assets.sha256 的来源。以下在受信的版本源码根目录运行。需要 Linux x86_64、Linux ARM64 或 Apple Silicon，准备 curl、tar、awk 和 sha256sum 或 shasum。
+GitHub Releases 仅托管三个平台的 easydeploy 和公共校验清单，插件与代理随控制端一起构建，最终介质由使用方本地生成。先核实源码标签和 release/assets.sha256 的来源。以下在受信的版本源码根目录运行。需要 Linux x86_64、Linux ARM64 或 Apple Silicon，准备 curl、tar、awk 和 sha256sum 或 shasum。
 
 ```sh
 sh scripts/offline.sh valkey-9.2.2 "$PWD/dist-valkey"

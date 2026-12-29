@@ -1,4 +1,4 @@
-package main
+package kubernetes
 
 import (
 	"crypto/sha256"
@@ -15,7 +15,7 @@ import (
 
 func request(t *testing.T, mode string) plugin.Request {
 	t.Helper()
-	y, e := os.ReadFile("../../examples/kubernetes-" + mode + ".yaml")
+	y, e := os.ReadFile("../../../examples/kubernetes-" + mode + ".yaml")
 	if e != nil {
 		t.Fatal(e)
 	}

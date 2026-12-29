@@ -1,4 +1,4 @@
-package main
+package mysql
 
 import (
 	"errors"
@@ -39,7 +39,7 @@ func (c *cluster) plan() error {
 					return e
 				}
 				arch := c.nodes[m].Arch
-				if c.req.Assets["mysql-"+c.item.Version+"-"+arch+".tgz"] == "" || c.opts.ProxyPort > 0 && c.req.Assets["mysql-plugin-linux-"+arch] == "" {
+				if c.req.Assets["mysql-"+c.item.Version+"-"+arch+".tgz"] == "" {
 					return errors.New("incomplete offline bundle")
 				}
 				c.actions = append(c.actions, "initialize:"+m)

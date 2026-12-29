@@ -1,4 +1,4 @@
-package main
+package helm
 
 import (
 	"context"
@@ -378,9 +378,9 @@ func (m *manager) execute(step string) error {
 	m.steps = m.steps[1:]
 	return nil
 }
-func main() {
+func New() plugin.Handler {
 	m := new(manager)
-	plugin.Serve(os.Stdin, os.Stdout, func(method string, p plugin.Request) (plugin.Result, error) {
+	return func(method string, p plugin.Request) (plugin.Result, error) {
 		r := plugin.Result{Name: "helm"}
 		var e error
 		switch method {
@@ -418,7 +418,7 @@ func main() {
 			r.State, _ = json.Marshal(m.st)
 		}
 		return r, e
-	})
+	}
 }
 
 // Refuse to start a multi-release change with missing offline prerequisites.

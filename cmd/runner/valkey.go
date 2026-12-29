@@ -12,7 +12,7 @@ import (
 	"easydeploy/internal/resp"
 )
 
-func main() {
+func valkeyProxy() {
 	var config struct {
 		Listen string
 		Group  resp.Group

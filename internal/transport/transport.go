@@ -16,7 +16,7 @@ import (
 	"easydeploy/pkg/api"
 )
 
-func binary(arch string) ([]byte, string, error) {
+func Runner(arch string) ([]byte, string, error) {
 	f, e := binaries.Open("runner-" + arch + ".gz")
 	if e != nil {
 		return nil, "", e
@@ -34,7 +34,7 @@ func binary(arch string) ([]byte, string, error) {
 func Digests() map[string]string {
 	out := map[string]string{}
 	for _, a := range []string{"amd64", "arm64"} {
-		if _, sum, e := binary(a); e == nil {
+		if _, sum, e := Runner(a); e == nil {
 			out[a] = sum
 		}
 	}

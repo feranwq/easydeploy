@@ -1,29 +1,29 @@
-package main
+package mysqlrouter
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"database/sql"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	mysql "github.com/go-sql-driver/mysql"
 	"io"
 	"net"
 	"os"
-	"strings"
+
 	"time"
 )
 
-type router struct {
+type Config struct {
 	Pins            map[string]string
 	Hosts           []string
 	Group, Password string
 	Port            int
 }
 
-func connect(addr, user, password, pin string) *sql.DB {
+func Connect(addr, user, password, pin string) *sql.DB {
 	cfg := mysql.NewConfig()
 	cfg.User = user
 	cfg.Passwd = password
@@ -39,7 +39,7 @@ func connect(addr, user, password, pin string) *sql.DB {
 				return errors.New("missing peer certificate")
 			}
 			cert := s.PeerCertificates[0]
-			if sum(string(cert.Raw)) != pin || time.Now().Before(cert.NotBefore) || time.Now().After(cert.NotAfter) {
+			if fmt.Sprintf("%x", sha256.Sum256(cert.Raw)) != pin || time.Now().Before(cert.NotBefore) || time.Now().After(cert.NotAfter) {
 				return errors.New("unexpected peer certificate")
 			}
 			return nil
@@ -53,23 +53,7 @@ func connect(addr, user, password, pin string) *sql.DB {
 	}
 	return sql.OpenDB(driver)
 }
-func (c *cluster) external() error {
-	n := c.names[0]
-	addr := fmt.Sprintf("%s:%d", c.nodes[n].Address, c.opts.Port)
-	db := connect(addr, c.opts.User, c.admin, c.opts.TLSCertSHA256)
-	if db == nil {
-		return errors.New("external configuration invalid")
-	}
-	defer db.Close()
-	var o observation
-	if e := db.QueryRow("SELECT @@server_id,@@server_uuid,@@version,@@read_only").Scan(&o.ID, &o.UUID, &o.Version, &o.ReadOnly); e != nil {
-		return errors.New("external TLS or read-only probe failed")
-	}
-	o.State = "external"
-	c.obs = map[string]observation{n: o}
-	return nil
-}
-func (r router) writer() string {
+func (r Config) writer() string {
 	type vote struct {
 		addr  string
 		write bool
@@ -81,7 +65,7 @@ func (r router) writer() string {
 		go func() {
 			v := vote{}
 			defer func() { ch <- v }()
-			db := connect(addr, "ed_watch", r.Password, r.Pins[addr])
+			db := Connect(addr, "ed_watch", r.Password, r.Pins[addr])
 			if db == nil {
 				return
 			}
@@ -120,12 +104,12 @@ func (r router) writer() string {
 	}
 	return writer
 }
-func proxy() error {
+func Serve() error {
 	raw, e := io.ReadAll(os.Stdin)
 	if e != nil {
 		return e
 	}
-	var r router
+	var r Config
 	if e = json.Unmarshal(raw, &r); e != nil {
 		return e
 	}
@@ -156,61 +140,4 @@ func proxy() error {
 			io.Copy(conn, back)
 		}()
 	}
-}
-func (c *cluster) installProxy(n string) error {
-	r := router{Pins: map[string]string{}, Port: c.opts.ProxyPort, Password: c.monitor}
-	if c.item.Mode == "mgr" {
-		r.Group = c.group
-	}
-	for _, m := range c.names {
-		addr := fmt.Sprint(c.nodes[m].Address, ":", c.opts.Port)
-		data, e := c.run(m, "cat "+c.dbdir+"/server-cert.pem")
-		if e != nil {
-			return e
-		}
-		block, _ := pem.Decode([]byte(data))
-		if block == nil {
-			return errors.New("missing server certificate")
-		}
-		r.Pins[addr] = sum(string(block.Bytes))
-		r.Hosts = append(r.Hosts, addr)
-	}
-	body, _ := json.Marshal(r)
-	bin := c.base + "/proxy"
-	unit := c.unit + "-proxy.service"
-	if e := c.asset(n, "mysql-plugin-linux-"+c.nodes[n].Arch, bin+".new"); e != nil {
-		return e
-	}
-	_, e := c.run(n, fmt.Sprintf(`cd %[1]s
-chmod 755 proxy.new
-mv proxy.new proxy
-echo '%[2]s' >proxy.json
-cat >watch.cnf <<'WATCH'
-[client]
-user=ed_watch
-password=%[4]s
-protocol=tcp
-host=127.0.0.1
-port=%[5]d
-ssl-mode=REQUIRED
-WATCH
-if ! test -e /etc/systemd/system/%[3]s;then
-set -C
-cat >/etc/systemd/system/%[3]s <<'END'
-[Unit]
-After=network-online.target
-[Service]
-DynamicUser=yes
-StandardInput=file:%[1]s/proxy.json
-ExecStart=%[1]s/proxy proxy -
-Restart=on-failure
-NoNewPrivileges=true
-[Install]
-WantedBy=multi-user.target
-END
-chmod 644 /etc/systemd/system/%[3]s
-else grep -Fx 'ExecStart=%[1]s/proxy proxy -' /etc/systemd/system/%[3]s;fi
-systemctl daemon-reload
-systemctl enable --now %[3]s`, c.base, strings.TrimSpace(string(body)), unit, c.monitor, c.opts.ProxyPort))
-	return e
 }

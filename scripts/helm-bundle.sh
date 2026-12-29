@@ -26,5 +26,4 @@ EOF
   cp "$src/$name.tar" "$tmp/assets/$name.tar"
 done <components/helm/catalog
 cp components/helm/images-*.lock "$tmp/assets/"
-cp dist/helm-plugin-* "$tmp/assets/"
 dist/easydeploy bundle build "$tmp/assets" "$out" "$key"

@@ -3,13 +3,14 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"easydeploy/internal/plugins"
+	"easydeploy/pkg/api"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
@@ -24,12 +25,12 @@ func addPlugin(root *cobra.Command) {
 	var file, bundle, key, dir, approve string
 	var p plugin.Request
 	var timeout time.Duration
-	cmd := &cobra.Command{Use: "plugin OPERATION", Short: "Plan or execute a signed JSON-RPC component", Args: cobra.ExactArgs(1)}
+	cmd := &cobra.Command{Use: "plugin OPERATION", Short: "Plan or execute a built-in component", Args: cobra.ExactArgs(1)}
 	f := cmd.Flags()
 	f.Bool("offline", true, "use signed local release only")
 	home, _ := os.UserHomeDir()
 	f.StringVarP(&file, "file", "f", "cluster.yaml", "deployment")
-	f.StringVar(&bundle, "bundle", "", "signed plugin and artifacts")
+	f.StringVar(&bundle, "bundle", "", "signed component assets")
 	f.StringVar(&key, "trust", "", "trusted release public key")
 	f.StringVar(&dir, "state-dir", filepath.Join(home, ".easydeploy"), "private state directory")
 	f.StringVar(&p.Member, "member", "", "member name")
@@ -63,12 +64,11 @@ func addPlugin(root *cobra.Command) {
 			return e
 		}
 		name := d.Components[0].Type
-		h := b.Files[name+"-plugin-"+runtime.GOOS+"-"+runtime.GOARCH]
-		if h == "" {
-			return errors.New("missing controller plugin for this OS/architecture")
+		if !plugins.Known(name) {
+			return fmt.Errorf("unknown built-in plugin %q", name)
 		}
-		exe := filepath.Join(cache, h)
-		if e = os.Chmod(exe, 0700); e != nil {
+		exe, e := os.Executable()
+		if e != nil {
 			return e
 		}
 		if p.Backup != "" {
@@ -87,7 +87,7 @@ func addPlugin(root *cobra.Command) {
 		}
 		ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 		defer cancel()
-		child := exec.CommandContext(ctx, exe)
+		child := exec.CommandContext(ctx, exe, "__plugin", name)
 		in, e := child.StdinPipe()
 		if e != nil {
 			return e
@@ -136,7 +136,7 @@ func addPlugin(root *cobra.Command) {
 		if e != nil {
 			return e
 		}
-		data, _ := json.Marshal([]any{p, b.Digest, s.Generation, plan.Actions, plan.Report})
+		data, _ := json.Marshal([]any{api.Version, p, b.Digest, s.Generation, plan.Actions, plan.Report})
 		digest := artifact.Sum(data)
 		if approve == "" {
 			return printJSON(map[string]any{"digest": digest, "actions": plan.Actions, "changes": len(plan.Actions), "plan": plan.Report, "observed": obs.Report})

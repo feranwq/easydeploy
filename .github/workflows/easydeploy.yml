@@ -53,4 +53,4 @@ jobs:
             exit 0
           fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes \
-            dist/easydeploy-darwin-arm64 dist/easydeploy-linux-* dist/ed-proxy-* dist/*-plugin-linux-* dist/*-plugin-darwin-arm64 release/assets.sha256
+            dist/easydeploy-darwin-arm64 dist/easydeploy-linux-* release/assets.sha256

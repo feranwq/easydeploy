@@ -19,8 +19,4 @@ cp "$src/kindnet.yaml" "$src/storage.yaml" "$tmp/"
 for file in "$src"/addon-*.yaml;do
  if [ -f "$file" ];then cp "$file" "$tmp/";fi
 done
-cp dist/kubernetes-plugin-linux-arm64 dist/kubernetes-plugin-linux-amd64 "$tmp/"
-for arch in amd64 arm64;do
- if [ -f "dist/kubernetes-plugin-darwin-$arch" ];then cp "dist/kubernetes-plugin-darwin-$arch" "$tmp/";fi
-done
 dist/easydeploy bundle build "$tmp" "$out" "$key"

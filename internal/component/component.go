@@ -18,6 +18,7 @@ import (
 	"easydeploy/internal/config"
 	"easydeploy/internal/resource"
 	"easydeploy/internal/resp"
+	"easydeploy/internal/transport"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
 	"gopkg.in/yaml.v3"
@@ -225,6 +226,17 @@ func Expand(d config.Deployment, nodes map[string]config.Node, b artifact.Bundle
 				bin, e := render(svc.Binary, p)
 				if e != nil {
 					return x, e
+				}
+				if svc.Check == "proxy" && bin == "ed-proxy-"+p.Arch && b.Files[bin] == "" {
+					data, _, err := transport.Runner(p.Arch)
+					if err != nil {
+						return x, err
+					}
+					hash, err := b.CacheBuiltin(data)
+					if err != nil {
+						return x, err
+					}
+					b.Files[bin] = hash
 				}
 				if b.Files[bin] == "" {
 					return x, fmt.Errorf("missing binary %s", bin)

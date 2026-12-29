@@ -281,7 +281,7 @@ func (s SSH) Discover(ctx context.Context, c config.Connection, n config.Node) (
 	if r.ErrorCode != "" {
 		return
 	}
-	data, sum, e := binary(r.Facts.Arch)
+	data, sum, e := Runner(r.Facts.Arch)
 	if e != nil {
 		r.ErrorCode = "runner_missing"
 		return

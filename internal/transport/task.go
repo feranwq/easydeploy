@@ -42,7 +42,7 @@ func Task(ctx context.Context, c config.Connection, n config.Node, t resource.Ta
 	defer client.Close()
 	stop := context.AfterFunc(ctx, func() { client.Close() })
 	defer stop()
-	data, sum, e := binary(n.Arch)
+	data, sum, e := Runner(n.Arch)
 	if e != nil {
 		return "", e
 	}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"easydeploy/internal/config"
+	"easydeploy/internal/plugins"
 	"easydeploy/internal/transport"
 	"easydeploy/pkg/api"
 
@@ -165,6 +166,13 @@ func execute(ctx context.Context) int {
 }
 
 func main() {
+	// Isolate plugin state and enforce the command deadline using this same executable.
+	if len(os.Args) == 3 && os.Args[1] == "__plugin" {
+		if plugins.Serve(os.Args[2], os.Stdin, os.Stdout) != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
 	os.Exit(execute(ctx))

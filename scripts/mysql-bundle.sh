@@ -1,5 +1,5 @@
 #!/bin/sh
-# Requires bsdtar for RPM extraction, plus a built controller and plugins.
+# Requires bsdtar for RPM extraction, plus a built controller.
 set -eu
 src=$1
 out=$2
@@ -21,9 +21,5 @@ for pair in aarch64:arm64 x86_64:amd64;do
   done
   (cd "$tree"; COPYFILE_DISABLE=1 tar cf "$tree/archive" usr/sbin/mysqld usr/bin/mysql usr/bin/mysqldump usr/lib64/mysql/private usr/lib64/mysql/libmysqlclient.so.* usr/lib64/mysql/plugin/group_replication.so usr/share/mysql-8.4 usr/share/doc; gzip -1 -c "$tree/archive" >"$tmp/files/mysql-$v-${pair#*:}.tgz")
  done
-done
-cp dist/mysql-plugin-linux-arm64 dist/mysql-plugin-linux-amd64 "$tmp/files/"
-for f in dist/mysql-plugin-darwin-arm64 dist/mysql-plugin-darwin-amd64; do
- if test -f "$f";then cp "$f" "$tmp/files/";fi
 done
 "$tool" bundle build "$tmp/files" "$out" "$key"

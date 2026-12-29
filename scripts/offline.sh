@@ -56,21 +56,12 @@ work=$tmp/build
 mkdir -p "$work/dist" "$tmp/repo"
 cp -R components scripts "$work/"
 cp "$tool" "$work/dist/easydeploy"
-helper() {
- fetch "$1"
- cp "$cache/$1" "$work/dist/$1"
- chmod 700 "$work/dist/$1"
-}
 for id in $ids; do
  src=$tmp/src-$id
  mkdir "$src"
  kind=${id%%-*}
- if [ "$kind" != valkey ]; then
-   for platform in linux-amd64 linux-arm64 darwin-arm64; do helper "$kind-plugin-$platform"; done
- fi
  case "$kind" in
  valkey)
-   for cpu in arm64 amd64; do helper "ed-proxy-$cpu"; done
    while read -r hash name; do
      fetch "$name" "https://download.valkey.io/releases/$name" components/valkey.sha256
      cp "$cache/$name" "$src/"
