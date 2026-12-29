@@ -1,12 +1,21 @@
 # 离线发布流程
 
-GitHub Releases 托管单独的控制端与组件，最终介质由使用方本地生成。先核实源码标签和 release/assets.sha256 的来源。以下在受信的版本源码根目录运行。需要 Linux x86_64、Linux ARM64 或 Apple Silicon，准备 curl、tar、awk 和 sha256sum 或 shasum。
+GitHub Releases 仅托管项目自研工具和校验清单，最终介质由使用方本地生成。先核实源码标签和 release/assets.sha256 的来源。以下在受信的版本源码根目录运行。需要 Linux x86_64、Linux ARM64 或 Apple Silicon，准备 curl、tar、awk 和 sha256sum 或 shasum。
 
 ```sh
 sh scripts/offline.sh valkey-9.2.2 "$PWD/dist-valkey"
 ```
 
-本次公开附件只有三个控制端、Valkey 组件、许可证和摘要。脚本按 release/tag 拉取指定版本，先验 SHA-256 再执行或展开，并核验内层组件签名和锁。多组件参数用英文逗号分隔，未发布的组件会报错。暂不公开的组件可用下文的本地仓库流程。不要从不可信来源获取脚本和摘要。
+可用组件以英文逗号分隔，例如 valkey-9.2.2,mysql-8.4。脚本从 release/tag 下载所需项目工具并核对 release/assets.sha256。第三方软件不经过项目的 GitHub Releases。
+
+| 参数 | 获取方法 | 准备机要求 |
+|---|---|---|
+| valkey-9.2.2 | 从 download.valkey.io 获取两种架构的 Jammy 包，校验 components/valkey.sha256，保留许可证 | tar、gzip |
+| mysql-8.4 | 从 repo.mysql.com 获取 EL9 双架构 8.4.8 和 8.4.9 RPM，按 components/mysql/rpm.sha256 验证 | Linux 需 bsdtar，macOS 使用系统 tar |
+| helm | 从 components/helm/images-arm64.lock 指定的 Docker Hub 仓库拉取五个 ARM64 镜像，校验配置 ID 和架构后导出 | 专用 Docker 环境，pull 可能更新本地同名标签，旧镜像下架时停止 |
+| kubernetes | 从上游 kindest/node v1.34.0 和 v1.34.3 的容器导出运行时、二进制与镜像 | 按 [P6](P6.md) 准备两个专用 ARM64 容器，核对 [来源摘要](P6-acceptance.md)，补齐 pause:3.10.1。设置 ED_K8S_BASE 和 ED_K8S_PATCH 为这两个容器名 |
+
+Kubernetes 的上游镜像、容器身份和运行状态由准备者核验，脚本不自动启动特权容器。现场不依赖外网。用户私钥在准备机签署各组件和最终清单，release.lock.json 记录实际组件摘要。旧版固定组件仓库仍可走下文独立流程。
 
 默认缓存位于 ~/.cache/easydeploy/标签，ED_CACHE 可指定绝对目录。重复使用时重新校验，损坏时仅移除提示的损坏文件后重试。使用可执行的私有缓存目录。首次打包自动创建 ~/.config/easydeploy/release.key 和 .pub，遵守 XDG 路径，或通过 ED_SIGN_KEY 指定独立绝对路径。私钥和缓存均应保存在输出目录以外。新版本使用同一私钥，设置 ED_BASE 指向旧版展开目录即可生成增量。交付前经独立渠道核实控制端和公钥指纹，按 [操作手册](P8.md) 验证。外层签名代表本地制作者。GitHub 不接收最终介质或现场密钥。
 
@@ -49,4 +58,4 @@ ED_COMPONENTS=valkey-9.2.2,mysql-8.4 ED_BASE=/tmp/ed-base \
 
 推送与 PR 在托管 Runner 执行测试。推送 v 标签额外校验 release/tag、控制端版本及构建摘要，创建草稿。只有标签任务获得写权限。不需要私有 Runner、对象存储或现场签名密钥。
 
-发布者先用 scripts/build.sh 构建三个平台，按 release/assets.sha256 的名称记录摘要。组件附件为同名 .edbundle 目录与 .pub 的 tar.gz，归档只包含这两项。维护版本锁与资产摘要，审核第三方来源、许可和内容后才将对应项加入下载清单。提交并推送标签后，用 gh release upload 将组件和许可证补入草稿。逐个核对附件摘要，确认无私钥、客户数据及 .edrelease 后手动发布。已发布版本不覆盖，修复通过新标签分发。若组件仍在审核中，勿将其列入公开摘要。
+发布者使用 golang:1.27.4-alpine 和 scripts/build.sh 构建三个平台，维护工具清单 release/assets.sha256 和上游摘要。审核草稿后发布，禁止添加第三方软件包、镜像、签名私钥和客户离线介质。发布验证任务从公开标签匿名下载并在临时目录构建 Valkey 样例，测试完成后不上传介质。

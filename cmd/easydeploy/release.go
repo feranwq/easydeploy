@@ -108,7 +108,7 @@ func releaseVerify(dir string, key []byte) error {
 	fmt.Println("verified", l.Version, h, len(l.Files), "files")
 	return nil
 }
-func sources(root, components string) (inventory, error) {
+func sources(root, components string, localKey ed25519.PublicKey) (inventory, error) {
 	l := inventory{Format: "easydeploy/v1", Version: api.Version, Components: map[string]componentPin{}}
 	data, e := os.ReadFile(filepath.Join(root, "release/components.lock.json"))
 	if e != nil {
@@ -123,7 +123,13 @@ func sources(root, components string) (inventory, error) {
 	if e != nil || json.Unmarshal(guide, &reviewed) != nil {
 		return l, errors.New("missing reviewed template hashes")
 	}
-	paths := strings.Fields("dist/easydeploy dist/easydeploy-linux-amd64 dist/easydeploy-linux-arm64 docs/P8.md docs/P8-upgrade.md docs/P8-support.md docs/P8-plugin.md release/components.lock.json")
+	paths := strings.Fields("dist/easydeploy dist/easydeploy-linux-amd64 dist/easydeploy-linux-arm64 docs/P8.md docs/P8-upgrade.md docs/P8-support.md docs/P8-plugin.md")
+	if reviewed["release/components.lock.json"] != artifact.Sum(data) {
+		return l, errors.New("unreviewed component catalog")
+	}
+	if localKey == nil {
+		paths = append(paths, "release/components.lock.json")
+	}
 	for _, n := range strings.Split(components, ",") {
 		pin, ok := pins[n]
 		if !ok || l.Components[n].Version != "" || !supportedComponent(n) {
@@ -132,10 +138,18 @@ func sources(root, components string) (inventory, error) {
 		l.Components[n] = pin
 		prefix := "dist/" + n
 		pub, e := os.ReadFile(filepath.Join(root, prefix+".pub"))
+		if localKey != nil {
+			pin.Trust = artifact.Sum(localKey)
+			pin.Source = "locally assembled from upstream"
+		}
 		if e != nil || artifact.Sum(pub) != pin.Trust {
 			return l, fmt.Errorf("%s untrusted key", n)
 		}
 		b, e := artifact.Verify(filepath.Join(root, prefix+".edbundle"), filepath.Join(root, prefix+".pub"), "")
+		if e == nil && localKey != nil {
+			pin.Manifest = b.Digest
+			l.Components[n] = pin
+		}
 		if e != nil || b.Digest != pin.Manifest {
 			return l, fmt.Errorf("%s invalid or unpinned bundle", n)
 		}
@@ -219,7 +233,7 @@ func blobs(l inventory) map[string]string {
 	}
 	return out
 }
-func pack(root, out, key, base, components string) error {
+func pack(root, out, key, base, components string, local bool) error {
 	st, e := os.Lstat(key)
 	if e != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 || st.Size() != 32 {
 		return errors.New("private release signing seed required")
@@ -229,7 +243,11 @@ func pack(root, out, key, base, components string) error {
 		return errors.New("bad seed")
 	}
 	priv := ed25519.NewKeyFromSeed(seed)
-	l, e := sources(root, components)
+	var localKey ed25519.PublicKey
+	if local {
+		localKey = priv.Public().(ed25519.PublicKey)
+	}
+	l, e := sources(root, components, localKey)
 	if e != nil {
 		return e
 	}
@@ -384,7 +402,9 @@ func expand(src, dst string, key []byte, base string) error {
 func addRelease(root *cobra.Command) {
 	r := &cobra.Command{Use: "release", Short: "Signed full and incremental delivery archives"}
 	var base, components string
-	p := &cobra.Command{Use: "pack ROOT ARCHIVE PRIVATE_KEY", Args: cobra.ExactArgs(3), RunE: func(_ *cobra.Command, a []string) error { return pack(a[0], a[1], a[2], base, components) }}
+	var local bool
+	p := &cobra.Command{Use: "pack ROOT ARCHIVE PRIVATE_KEY", Args: cobra.ExactArgs(3), RunE: func(_ *cobra.Command, a []string) error { return pack(a[0], a[1], a[2], base, components, local) }}
+	p.Flags().BoolVar(&local, "local-components", false, "require components signed with the local release key and record their manifest hashes")
 	p.Flags().StringVar(&components, "components", "valkey-9.2.2,mysql-8.4,kubernetes,helm", "pinned component names")
 	u := &cobra.Command{Use: "unpack ARCHIVE NEW_DIR PUBLIC_KEY", Args: cobra.ExactArgs(3), RunE: func(_ *cobra.Command, a []string) error {
 		k, e := os.ReadFile(a[2])

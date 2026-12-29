@@ -2,21 +2,21 @@
 
 ## 本地生成离线介质
 
-[GitHub Releases](https://github.com/feranwq/easydeploy/releases) 提供控制端和独立组件。用户在联网准备机上按需下载、校验并签名，最终离线包与私钥留在本地。无需 Go、Docker 或 GitHub 账号。
+[GitHub Releases](https://github.com/feranwq/easydeploy/releases) 只提供 EasyDeploy 控制端、代理、插件和校验清单。第三方软件从上游获取，在联网准备机本地校验、签名、生成离线包。以下 Valkey 示例无需 Go、Docker 或 GitHub 账号。
 
 ```sh
-git clone --depth 1 --branch v0.8.0-rc.1 https://github.com/feranwq/easydeploy.git
+git clone --depth 1 --branch v0.8.0-rc.2 https://github.com/feranwq/easydeploy.git
 cd easydeploy
 sh scripts/offline.sh valkey-9.2.2 "$PWD/dist-valkey"
 ```
 
-首个公开预发布版本仅提供 Valkey 9.2.2 下载，包含 AMD64 和 ARM64 目标文件。MySQL、Kubernetes 和 Helm 可通过本地组件库打包，未在本次公开分发。请备份 ~/.config/easydeploy/release.key，勿将私钥交给客户。将输出目录复制到现场，按 [操作手册](docs/P8.md) 验签和安装。详见 [下载缓存、增量包及发布说明](docs/P8-release.md)。
+可选 valkey-9.2.2、mysql-8.4、helm、kubernetes，多个组件以英文逗号分隔。MySQL 需要支持 RPM 的 tar，Helm 需要 Docker，Kubernetes 需先准备两个上游构建容器。请备份 ~/.config/easydeploy/release.key，勿将私钥交给客户。将输出目录复制到现场，按 [操作手册](docs/P8.md) 验签和安装。详见 [下载缓存、增量包及发布说明](docs/P8-release.md)。
 
 ## 能力与状态
 
 P8 离线交付候选已提供全量与增量介质、版本锁、控制端迁移和脱敏诊断。见 [客户手册](docs/P8.md)、[发布流程](docs/P8-release.md)、[支持范围](docs/P8-support.md)、[验收记录](docs/P8-acceptance.md)。尚未通过独立交接和生产认证。
 
-0.8.0-rc.1 支持主机发现、离线包签名校验、资源计划、执行和恢复。控制端支持 Linux 和 macOS，目标端为 Linux AMD64 或 ARM64。P2 通过 spec.resources 管理文件、已有 systemd 单元和 TCP 检查。P3 支持签名组件包、Valkey 单机、主从、Sentinel、可选本机代理和保留数据卸载。
+0.8.0-rc.2 支持主机发现、离线包签名校验、资源计划、执行和恢复。控制端支持 Linux 和 macOS，目标端为 Linux AMD64 或 ARM64。P2 通过 spec.resources 管理文件、已有 systemd 单元和 TCP 检查。P3 支持签名组件包、Valkey 单机、主从、Sentinel、可选本机代理和保留数据卸载。
 
 P4 增加能力预检、签名 RPM/DEB 离线安装、实例级 systemd 限制、时间与日志检查、TCP 和 firewalld 策略，以及跨部署的 sysctl 约束合并和安全释放。参见[示例](examples/valkey-p4.yaml)、[实际支持矩阵与复测](docs/P4.md)和[旧调优迁移清单](docs/P4-migration.md)。
 
@@ -66,7 +66,7 @@ tests/smoke.sh
 ./dist/easydeploy validate -f examples/ha.yaml --json
 ```
 
-默认输出本机控制端 dist/easydeploy。ALL_LINUX=1 额外生成两个 Linux 控制端。运行时只分发适合控制机的一个文件。dist/SHA256SUMS 包含本次构建的产物摘要。默认版本 0.8.0-rc.1，可用 VERSION 覆盖。构建无需读取 installer/。
+默认输出本机控制端 dist/easydeploy。ALL_LINUX=1 额外生成两个 Linux 控制端。运行时只分发适合控制机的一个文件。dist/SHA256SUMS 包含本次构建的产物摘要。默认版本 0.8.0-rc.2，可用 VERSION 覆盖。构建无需读取 installer/。
 
 ## 探测主机
 

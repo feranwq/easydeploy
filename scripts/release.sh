@@ -26,7 +26,9 @@ if [ -n "${ED_BASE:-}" ]; then
  archive=delta.edrelease
 fi
 cp "$ED_SIGN_KEY.pub" "$tmp/out/release.pub"
-"$tool" release pack "$tmp" "$tmp/out/$archive" "$ED_SIGN_KEY" --components "$components" "$@"
+local_flag=
+if [ "${ED_LOCAL_COMPONENTS:-0}" = 1 ]; then local_flag=--local-components; fi
+"$tool" release pack $local_flag "$tmp" "$tmp/out/$archive" "$ED_SIGN_KEY" --components "$components" "$@"
 "$tool" release unpack "$tmp/out/$archive" "$tmp/site" "$tmp/out/release.pub" "$@"
 "$tool" release verify "$tmp/site" "$tmp/out/release.pub"
 cp "$tmp/site"/dist/easydeploy* "$tmp/site"/release.* "$tmp/out/"
