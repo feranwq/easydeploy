@@ -1,0 +1,34 @@
+name: Verify public download
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download as an anonymous user from the exact public tag
+        run: |
+          set -eu
+          tag=$(cat release/tag)
+          if [ "$GITHUB_EVENT_NAME" = release ]; then test "$tag" = "$GITHUB_REF_NAME"; fi
+          git clone --depth 1 --branch "$tag" https://github.com/feranwq/easydeploy.git "$RUNNER_TEMP/public"
+          cd "$RUNNER_TEMP/public"
+          export ED_CACHE="$RUNNER_TEMP/empty-cache" ED_SIGN_KEY="$RUNNER_TEMP/qa/private.key"
+          sh scripts/offline.sh valkey-9.2.2 "$RUNNER_TEMP/kit"
+          cd "$RUNNER_TEMP/kit"
+          sha256sum -c SHA256SUMS
+          ./easydeploy-linux-amd64 release unpack full.edrelease "$RUNNER_TEMP/site" release.pub
+          ./easydeploy-linux-amd64 release verify "$RUNNER_TEMP/site" release.pub
+          cd "$RUNNER_TEMP/site/dist"
+          ./easydeploy-linux-amd64 bundle verify valkey-9.2.2.edbundle valkey-9.2.2.pub
+          echo damaged >> "$ED_CACHE/easydeploy-linux-amd64"
+          cd "$RUNNER_TEMP/public"
+          if sh scripts/offline.sh valkey-9.2.2 "$RUNNER_TEMP/rejected"; then exit 1; fi
+          test ! -e "$RUNNER_TEMP/rejected"

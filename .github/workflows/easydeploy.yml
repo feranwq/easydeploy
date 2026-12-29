@@ -46,5 +46,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release already exists, preserving its assets"
+            exit 0
+          fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes \
             dist/easydeploy-darwin-arm64 dist/easydeploy-linux-amd64 dist/easydeploy-linux-arm64 release/assets.sha256
