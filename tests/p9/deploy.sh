@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Dedicated GitHub-hosted VM only. The preinstalled Docker runtime is retired after packaging.
 set -euo pipefail
+trap 'echo "P9 failed at line $LINENO"' ERR
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ! -e /etc/kubernetes/admin.conf ]] || exit 2
 umask 077
 version=$1
@@ -34,7 +35,8 @@ docker save $images |gzip -1 >"$assets/images-$version-$arch.tgz"
 # Download only release assets whose GitHub API digest matches the bytes.
 asset(){
  local repo=$1 tag=$2 file=$3 sha
- sha=$(curl -fsSL --retry 4 "https://api.github.com/repos/$repo/releases/tags/$tag" |jq -r --arg f "$file" '.assets[]|select(.name==$f)|.digest')
+ sha=$(awk -v f="$file" '$2==f {print $1}' "$base/tests/p9/sha256")
+ echo "Checking $file"
  [[ $sha =~ ^sha256:[0-9a-f]{64}$ ]]
  fetch "https://github.com/$repo/releases/download/$tag/$file" "$file"
  echo "${sha#sha256:}  $file"|sha256sum -c -
@@ -55,6 +57,7 @@ wait "$build"
 "$ed" package kubernetes --assets inputs --k8s-version "$version" --k8s-arch "$arch" -o kit
 "$ed" release unpack kit/full.edrelease media kit/release.pub
 "$ed" release verify media kit/release.pub
+jq -e --arg v "$version" --arg a "$arch" '.Components.kubernetes | .Version==$v and .Targets==$a' media/release.lock.json
 cp media/dist/kubernetes.edbundle/manifest.json "$base/evidence/"
 sudo apt-get update -qq
 sudo apt-get install -y conntrack openssh-server

@@ -164,7 +164,7 @@ func (o packageOptions) run(cmd *cobra.Command, args []string) error {
 		}
 	}
 	if o.Assets == "" && slices.Contains(ids, "kubernetes") && (o.BaseNode == "" || o.K8sVersion == "1.34.0" && o.PatchNode == "") {
-		return errors.New("kubernetes requires --k8s-base and --k8s-patch or --assets")
+		return errors.New("kubernetes requires --assets or --k8s-base (also --k8s-patch for 1.34.0)")
 	}
 	if e = os.MkdirAll(o.Cache, 0700); e != nil {
 		return e

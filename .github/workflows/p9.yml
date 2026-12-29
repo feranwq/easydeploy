@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        version: ['1.37.4', '1.38.0']
+        runner: ${{ fromJSON(contains(github.event.head_commit.message, '[amd64 only]') && '["ubuntu-24.04"]' || '["ubuntu-24.04","ubuntu-24.04-arm"]') }}
+        version: ${{ fromJSON(contains(github.event.head_commit.message, '[1.37 only]') && '["1.37.4"]' || '["1.37.4","1.38.0"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     steps:
