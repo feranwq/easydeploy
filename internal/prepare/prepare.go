@@ -20,6 +20,7 @@ import (
 )
 
 type Builder struct {
+	K8sVersion, K8sArch                string
 	Cache, BaseNode, PatchNode, Assets string
 	Log                                io.Writer
 }

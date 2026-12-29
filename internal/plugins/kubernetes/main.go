@@ -19,6 +19,19 @@ import (
 )
 
 const initial = "1.34.0"
+
+// Versions returns the installation and optional same-minor upgrade artifacts.
+func Versions(v string) ([]string, error) {
+	switch v {
+	case initial:
+		return []string{initial, patch}, nil
+	case "1.37.4", "1.38.0":
+		return []string{v}, nil
+	default:
+		return nil, fmt.Errorf("unsupported Kubernetes version %q", v)
+	}
+}
+
 const patch = "1.34.3"
 
 var operations = []string{"install", "join", "leave", "drain", "uncordon", "backup", "upgrade", "renew", "kubeconfig", "status", "verify", "validate"}
@@ -43,6 +56,7 @@ type observation struct {
 	Admin, Kubelet           bool
 }
 type cluster struct {
+	versions     []string
 	req          plugin.Request
 	opts         options
 	nodes        map[string]config.Node
@@ -74,8 +88,12 @@ func (c *cluster) validate(p plugin.Request) error {
 		return errors.New("one Kubernetes instance with root SSH required")
 	}
 	x := d.Components[0]
-	if x.Type != "kubernetes" || x.Method != "" && x.Method != "kubeadm" || x.Version != initial || len(x.DependsOn) != 0 || x.LimitNOFILE != 0 || x.LogRateBurst != 0 || !slices.Contains(operations, p.Operation) {
+	if x.Type != "kubernetes" || x.Method != "" && x.Method != "kubeadm" || len(x.DependsOn) != 0 || x.LimitNOFILE != 0 || x.LogRateBurst != 0 || !slices.Contains(operations, p.Operation) {
 		return errors.New("unsupported Kubernetes operation, version or method")
+	}
+	c.versions, e = Versions(x.Version)
+	if e != nil {
+		return e
 	}
 	c.req = p
 	c.conn = d.Connection
@@ -153,11 +171,36 @@ func (c *cluster) validate(p plugin.Request) error {
 		return errors.New("supply a separate IPv4:port load balancer for HA")
 	}
 	binding, _ := json.Marshal([]any{p.EnvironmentID, d.Name, x.Name, o, c.nodes})
+	if x.Version != initial {
+		binding = append(binding, []byte(x.Version)...)
+	}
 	c.owner = artifact.Sum(binding)
-	c.st = state{Binding: c.owner, Version: initial, Members: map[string]member{}}
+	c.st = state{Binding: c.owner, Version: x.Version, Members: map[string]member{}}
 	if len(p.State) > 0 {
 		if json.Unmarshal(p.State, &c.st) != nil || c.st.Binding != c.owner || c.st.Members == nil {
 			return errors.New("cluster binding changed")
+		}
+	}
+	if !slices.Contains(c.versions, c.st.Version) {
+		return errors.New("state version does not match the selected Kubernetes release")
+	}
+	if p.Assets != nil {
+		for _, n := range c.order {
+			arch := c.nodes[n].Arch
+			keys := []string{"runtime-" + arch + ".tgz", "kindnet.yaml"}
+			if o.Storage == "local" {
+				keys = append(keys, "storage.yaml")
+			}
+			for _, version := range c.versions {
+				for _, prefix := range []string{"kube-", "images-"} {
+					keys = append(keys, prefix+version+"-"+arch+".tgz")
+				}
+			}
+			for _, key := range keys {
+				if p.Assets[key] == "" {
+					return fmt.Errorf("%s: missing signed asset %s", n, key)
+				}
+			}
 		}
 	}
 	if !slices.Contains([]string{"validate", "install", "status", "verify"}, p.Operation) && c.st.UID == "" {
@@ -182,7 +225,7 @@ func (c *cluster) validate(p plugin.Request) error {
 			return errors.New("output already exists")
 		}
 	case "upgrade":
-		if p.Version != patch {
+		if len(c.versions) != 2 || p.Version != c.versions[1] {
 			return errors.New("only 1.34.0 to 1.34.3 is supported")
 		}
 	}
