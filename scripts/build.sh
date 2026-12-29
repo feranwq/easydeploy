@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 export CGO_ENABLED=0
-version=${VERSION:-0.8.0-rc.3}
+version=${VERSION:-0.8.0-rc.4}
 case "$version" in *[!A-Za-z0-9._+-]*) exit 2;; esac
 target=${GOOS:-$(go env GOHOSTOS)}
 arch=${GOARCH:-$(go env GOHOSTARCH)}

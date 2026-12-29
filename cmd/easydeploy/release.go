@@ -108,7 +108,7 @@ func releaseVerify(dir string, key []byte) error {
 	fmt.Println("verified", l.Version, h, len(l.Files), "files")
 	return nil
 }
-func sources(root, components string, localKey ed25519.PublicKey) (inventory, error) {
+func sources(root, components string, localKey ed25519.PublicKey, controllers []string) (inventory, error) {
 	l := inventory{Format: "easydeploy/v1", Version: api.Version, Components: map[string]componentPin{}}
 	data, e := os.ReadFile(filepath.Join(root, "release/components.lock.json"))
 	if e != nil {
@@ -123,7 +123,13 @@ func sources(root, components string, localKey ed25519.PublicKey) (inventory, er
 	if e != nil || json.Unmarshal(guide, &reviewed) != nil {
 		return l, errors.New("missing reviewed template hashes")
 	}
-	paths := strings.Fields("dist/easydeploy dist/easydeploy-linux-amd64 dist/easydeploy-linux-arm64 docs/P8.md docs/P8-upgrade.md docs/P8-support.md docs/P8-plugin.md")
+	paths := strings.Fields("docs/P8.md docs/P8-upgrade.md docs/P8-support.md docs/P8-plugin.md")
+	if len(controllers) == 0 {
+		controllers = []string{"easydeploy", "easydeploy-linux-amd64", "easydeploy-linux-arm64"}
+	}
+	for _, name := range controllers {
+		paths = append(paths, "dist/"+name)
+	}
 	if reviewed["release/components.lock.json"] != artifact.Sum(data) {
 		return l, errors.New("unreviewed component catalog")
 	}
@@ -233,7 +239,7 @@ func blobs(l inventory) map[string]string {
 	}
 	return out
 }
-func pack(root, out, key, base, components string, local bool) error {
+func pack(root, out, key, base, components string, local bool, controllers ...string) error {
 	st, e := os.Lstat(key)
 	if e != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 || st.Size() != 32 {
 		return errors.New("private release signing seed required")
@@ -247,7 +253,7 @@ func pack(root, out, key, base, components string, local bool) error {
 	if local {
 		localKey = priv.Public().(ed25519.PublicKey)
 	}
-	l, e := sources(root, components, localKey)
+	l, e := sources(root, components, localKey, controllers)
 	if e != nil {
 		return e
 	}
@@ -303,7 +309,7 @@ func pack(root, out, key, base, components string, local bool) error {
 		return e
 	}
 	done = true
-	fmt.Println(l.Version, artifact.Sum(raw), out)
+	fmt.Println(l.Version, artifact.Sum(raw), filepath.Base(out))
 	return nil
 }
 func expand(src, dst string, key []byte, base string) error {

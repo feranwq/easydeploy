@@ -51,6 +51,7 @@ func execute(ctx context.Context) int {
 	addPlugin(root)
 	addState(root)
 	addRelease(root)
+	addPackage(root)
 	addComponents(root, &asJSON)
 	var offline bool
 	var input engine.Inputs

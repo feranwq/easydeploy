@@ -1,25 +1,49 @@
-# 离线发布流程
+# 离线打包
 
-GitHub Releases 仅托管三个平台的 easydeploy 和公共校验清单，插件与代理随控制端一起构建，最终介质由使用方本地生成。先核实源码标签和 release/assets.sha256 的来源。以下在受信的版本源码根目录运行。需要 Linux x86_64、Linux ARM64 或 Apple Silicon，准备 curl、tar、awk 和 sha256sum 或 shasum。
+下载准备机对应的 [EasyDeploy](https://github.com/feranwq/easydeploy/releases/tag/v0.8.0-rc.4)，核对文件摘要并将它命名为 easydeploy。以下命令可以在空目录执行，组件清单、上游摘要、模板和客户手册均已内置。输出目录必须不存在。
 
 ```sh
-sh scripts/offline.sh valkey-9.2.2 "$PWD/dist-valkey"
+chmod +x easydeploy
+./easydeploy package valkey -o site
+./easydeploy package valkey mysql --platform linux-amd64 -o database
+./easydeploy package --components valkey,mysql --platform all -o portable
+./easydeploy package --help
 ```
 
-可用组件以英文逗号分隔，例如 valkey-9.2.2,mysql-8.4。脚本从 release/tag 下载所需项目工具并核对 release/assets.sha256。第三方软件不经过项目的 GitHub Releases。
+默认复用当前控制端。--platform 可指定 linux-amd64、linux-arm64、darwin-arm64，以逗号分隔或选择 all。跨平台需要访问对应版本的 GitHub Release，程序核对当前二进制及下载文件的 SHA-256。此参数只决定交付哪些控制端，Valkey 和 MySQL 目标制品均含两个 Linux 架构，Kubernetes 与 Helm 目标仍限 ARM64。
 
-| 参数 | 获取方法 | 准备机要求 |
-|---|---|---|
-| valkey-9.2.2 | 从 download.valkey.io 获取两种架构的 Jammy 包，校验 components/valkey.sha256，保留许可证 | tar、gzip |
-| mysql-8.4 | 从 repo.mysql.com 获取 EL9 双架构 8.4.8 和 8.4.9 RPM，按 components/mysql/rpm.sha256 验证 | Linux 需 bsdtar，macOS 使用系统 tar |
-| helm | 从 components/helm/images-arm64.lock 指定的 Docker Hub 仓库拉取五个 ARM64 镜像，校验配置 ID 和架构后导出 | 专用 Docker 环境，pull 可能更新本地同名标签，旧镜像下架时停止 |
-| kubernetes | 从上游 kindest/node v1.34.0 和 v1.34.3 的容器导出运行时、二进制与镜像 | 按 [P6](P6.md) 准备两个专用 ARM64 容器，核对 [来源摘要](P6-acceptance.md)，补齐 pause:3.10.1。设置 ED_K8S_BASE 和 ED_K8S_PATCH 为这两个容器名 |
+| 组件 | 准备方式 |
+|---|---|
+| valkey 或 valkey-9.2.2 | 自动从 download.valkey.io 下载两份 Jammy 归档 |
+| mysql 或 mysql-8.4 | 自动从 repo.mysql.com 获取 EL9 双架构 RPM，原生读取 zstd 和 CPIO，不安装 RPM |
+| helm | 默认用 Docker 拉取并导出五个 ARM64 镜像，检查架构、标签、配置摘要。请使用专用 Docker 环境，拉取可能更新同名标签 |
+| kubernetes 或 k8s | 用 --k8s-base 和 --k8s-patch 指定按 [P6](P6.md) 准备的两个 ARM64 构建容器。支持 ED_K8S_BASE 和 ED_K8S_PATCH。先核对上游来源和 pause:3.10.1，工具不会启动特权容器 |
 
-Kubernetes 的上游镜像、容器身份和运行状态由准备者核验，脚本不自动启动特权容器。现场不依赖外网。用户私钥在准备机签署各组件和最终清单，release.lock.json 记录实际组件摘要。旧版固定组件仓库仍可走下文独立流程。
+已有可信上游导出时，以下命令不调用 Docker。仅指定其中一个组件时，只需准备对应子目录。
 
-默认缓存位于 ~/.cache/easydeploy/标签，ED_CACHE 可指定绝对目录。重复使用时重新校验，损坏时仅移除提示的损坏文件后重试。使用可执行的私有缓存目录。首次打包自动创建 ~/.config/easydeploy/release.key 和 .pub，遵守 XDG 路径，或通过 ED_SIGN_KEY 指定独立绝对路径。私钥和缓存均应保存在输出目录以外。新版本使用同一私钥，设置 ED_BASE 指向旧版展开目录即可生成增量。交付前经独立渠道核实控制端和公钥指纹，按 [操作手册](P8.md) 验证。外层签名代表本地制作者。GitHub 不接收最终介质或现场密钥。
+```sh
+./easydeploy package helm kubernetes --assets ./inputs -o cluster
+```
 
-## 使用已有组件库
+- inputs/helm 放五个单镜像 Docker save 文件，分别为 prometheus.tar、grafana.tar、rabbitmq.tar、minio.tar 和 elasticsearch.tar。
+- inputs/kubernetes 放 runtime-arm64.tgz、kube-1.34.0-arm64.tgz、kube-1.34.3-arm64.tgz、images-1.34.0-arm64.tgz、images-1.34.3-arm64.tgz、kindnet.yaml 和 storage.yaml。程序检查归档格式，来源和版本由提供方在签名前核实。
+
+## 缓存、签名与增量
+
+--cache 或 ED_CACHE 可指定下载缓存，默认 ~/.cache/easydeploy/版本。复用 Valkey 与 MySQL 下载时重新核对摘要，损坏时移除被指出的缓存文件再试。--key 或 ED_SIGN_KEY 可指定签名私钥，默认 ~/.config/easydeploy/release.key。两个默认路径遵守 XDG 设置。首次自动生成私钥和同名 .pub，备份两者，私钥权限 0600。组件和外层清单由准备机签名，交付时通过独立渠道核实控制端和公钥指纹。只分发输出目录。
+
+```sh
+./easydeploy release unpack site/full.edrelease v1 site/release.pub
+./easydeploy package valkey mysql --base v1 -o update
+./easydeploy release unpack update/delta.edrelease v2 site/release.pub --base v1
+./easydeploy release verify v2 site/release.pub
+```
+
+增量需要同一密钥与匹配的旧展开目录，组件列表要包括所有希望保留的组件。准备机需要空间同时容纳缓存、组件、归档及展开副本。交付前程序自动展开回读并验签。按 [客户手册](P8.md) 在现场操作。
+
+## 维护者使用已有组件库
+
+下文仅面向持有旧版签名组件库的源码维护者。
 
 ## 准备
 

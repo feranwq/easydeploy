@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/go-sql-driver/mysql v1.9.3
+	github.com/klauspost/compress v1.19.0
 	github.com/ncruces/go-sqlite3 v0.28.0
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/crypto v0.57.0
