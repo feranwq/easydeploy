@@ -1,0 +1,106 @@
+{{ $name := .Release.Name }}
+{{ $kind := .Chart.Name }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: {{ .Values.storageClass | quote }}
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector: {app.kubernetes.io/instance: {{ $name | quote }}}
+  ports:
+    - port: {{ .Values.port }}
+      targetPort: app
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/instance: {{ $name | quote }}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/instance: {{ $name | quote }}}
+      annotations:
+        easydeploy.io/revision: {{ .Values.revision | quote }}
+        easydeploy.io/values: {{ .Values | toJson | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      hostname: {{ $name }}
+      securityContext:
+        fsGroup: {{ .Values.uid }}
+      containers:
+        - name: {{ $kind }}
+          image: {{ .Values.image | quote }}
+          imagePullPolicy: Never
+          ports:
+            - {name: app, containerPort: {{ .Values.port }}}
+          resources:
+            limits: {memory: {{ .Values.memory }}}
+          readinessProbe:
+            tcpSocket: {port: app}
+            periodSeconds: 3
+          {{ if ne $kind "prometheus" }}
+          env:
+            {{ if eq $kind "elasticsearch" }}
+            - {name: discovery.type, value: single-node}
+            - {name: ES_JAVA_OPTS, value: "-Xms512m -Xmx512m"}
+            - {name: xpack.security.enabled, value: "true"}
+            - {name: xpack.security.autoconfiguration.enabled, value: "false"}
+            - {name: node.store.allow_mmap, value: "false"}
+            {{ else if eq $kind "minio" }}
+            - {name: MINIO_ROOT_USER, value: edadmin}
+            {{ else if eq $kind "rabbitmq" }}
+            - {name: RABBITMQ_DEFAULT_USER, value: edadmin}
+            - {name: RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS, value: "+S 2:2"}
+            {{ else if eq $kind "grafana" }}
+            - {name: GF_ANALYTICS_REPORTING_ENABLED, value: "false"}
+            - {name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false"}
+            - {name: GF_PLUGINS_PREINSTALL_DISABLED, value: "true"}
+            {{ end }}
+            - name: {{ index (dict "elasticsearch" "ELASTIC_PASSWORD" "grafana" "GF_SECURITY_ADMIN_PASSWORD" "rabbitmq" "RABBITMQ_DEFAULT_PASS" "minio" "MINIO_ROOT_PASSWORD") $kind }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret | quote }}
+                  key: password
+          {{ end }}
+          volumeMounts:
+            - {name: data, mountPath: {{ .Values.path }}}
+            {{ if eq $kind "grafana" }}
+            - {name: datasource, mountPath: /etc/grafana/provisioning/datasources}
+            {{ end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: {{ $name }}}
+        {{ if eq $kind "grafana" }}
+        - name: datasource
+          configMap: {name: {{ $name }}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+data:
+  prometheus.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        url: http://{{ .Values.prometheusService }}:9090
+        isDefault: true
+{{ end }}

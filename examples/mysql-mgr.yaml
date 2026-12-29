@@ -1,0 +1,25 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Deployment
+metadata: {name: mysql-mgr}
+spec:
+  connection: {user: root, credentialRef: agent}
+  nodes:
+    - {name: n1, address: 192.0.2.11, arch: arm64}
+    - {name: n2, address: 192.0.2.12, arch: arm64}
+    - {name: n3, address: 192.0.2.13, arch: arm64}
+  components:
+    - name: data
+      type: mysql
+      mode: mgr
+      version: "8.4.8"
+      nodes: [n1, n2, n3]
+      config:
+        port: 3306
+        proxyPort: 13306
+        groupPort: 33061
+        serverIDs: {n1: 1, n2: 2, n3: 3}
+        database: app
+        passwordRef: file:/etc/easydeploy/mysql.password
+        appPasswordRef: file:/etc/easydeploy/app.password
+        bufferMiB: 256
+        reserveMiB: 256

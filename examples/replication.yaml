@@ -1,0 +1,15 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Deployment
+metadata: {name: replication}
+spec:
+  connection: {user: deploy, become: sudo, credentialRef: agent}
+  nodes:
+    - {name: n1, address: 192.0.2.11}
+    - {name: n2, address: 192.0.2.12}
+  groups:
+    data: [n1, n2]
+  components:
+    - name: primary
+      type: mysql
+      mode: replication
+      nodes: "@data"

@@ -1,0 +1,22 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Deployment
+metadata: {name: mysql-standalone}
+spec:
+  connection: {user: root, credentialRef: agent}
+  nodes:
+    - {name: n1, address: 192.0.2.11, arch: arm64}
+  components:
+    - name: data
+      type: mysql
+      mode: standalone
+      version: "8.4.8"
+      nodes: [n1]
+      config:
+        port: 3306
+        proxyPort: 13306
+        serverIDs: {n1: 1}
+        database: app
+        passwordRef: file:/etc/easydeploy/mysql.password
+        appPasswordRef: file:/etc/easydeploy/app.password
+        bufferMiB: 256
+        reserveMiB: 256

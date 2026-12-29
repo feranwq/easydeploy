@@ -1,0 +1,17 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Deployment
+metadata: {name: site-standalone}
+spec:
+  connection: {user: root, credentialRef: agent}
+  nodes:
+    - {name: n1, address: 192.0.2.11}
+  components:
+    - name: cache
+      type: valkey
+      method: binary
+      version: "9.2.2"
+      mode: standalone
+      nodes: [n1]
+      config:
+        passwordRef: file:/etc/easydeploy/valkey.password
+        port: 6379

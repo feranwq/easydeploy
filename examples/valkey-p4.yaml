@@ -1,0 +1,42 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Deployment
+metadata: {name: tuned-site}
+spec:
+  nodes:
+    - {name: n1, address: 192.0.2.11}
+  components:
+    - name: cache
+      type: valkey
+      version: "9.2.2"
+      mode: standalone
+      method: binary
+      nodes: [n1]
+      limitNOFILE: 65536
+      logRateBurst: 5000
+      config:
+        passwordRef: file:/etc/easydeploy/valkey.password
+        port: 6379
+  platform:
+    - {id: clock, kind: time}
+    - {id: logs, kind: journal}
+    # 仅在已配置 firewalld 的机器上使用，先核对实际区域及客户端子网
+    # - {id: client, kind: firewalld, node: n1, zone: public, port: 6379, source: 192.0.2.0/24, allow: true}
+  tuning:
+    - id: cache-backlog
+      component: cache
+      source: workload
+      key: net.core.somaxconn
+      minimum: 1024
+      reason: 为缓存服务保留监听队列容量
+      risk: low
+      severity: required
+      restore: true
+    - id: site-backlog
+      node: n1
+      source: customer
+      key: net.core.somaxconn
+      minimum: 4096
+      reason: 站点压测建议值
+      risk: medium
+      severity: recommended
+      restore: true

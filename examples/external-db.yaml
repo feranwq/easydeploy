@@ -1,0 +1,15 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Deployment
+metadata: {name: external-db}
+spec:
+  connection: {user: deploy, become: sudo, credentialRef: agent}
+  nodes:
+    - {name: n1, address: 192.0.2.11}
+  groups:
+    data: [n1]
+  components:
+    - name: primary
+      type: mysql
+      mode: external
+      nodes: "@data"
+      config: {endpoint: db.example.org:3306, passwordRef: secrets/db}

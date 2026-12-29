@@ -1,0 +1,6 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Deployment
+metadata: {name: local}
+spec:
+  nodes:
+    - {name: local, transport: local, address: localhost}

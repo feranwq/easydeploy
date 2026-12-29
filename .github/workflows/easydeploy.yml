@@ -1,0 +1,50 @@
+name: EasyDeploy
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.4'
+      - run: |
+          go mod verify
+          go test ./...
+          go vet ./...
+          sh scripts/build.sh
+          go test -tags=embedded ./...
+          go vet -tags=embedded ./...
+          sh tests/smoke.sh
+          sh tests/p2.sh
+  draft:
+    needs: test
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.4'
+      - run: |
+          test "$GITHUB_REF_NAME" = "$(cat release/tag)"
+          GOOS=darwin GOARCH=arm64 ALL_LINUX=1 sh scripts/build.sh
+          test "$(dist/easydeploy-linux-amd64 version | awk 'NR==1 {print $2}')" = "${GITHUB_REF_NAME#v}"
+          mv dist/easydeploy dist/easydeploy-darwin-arm64
+          (cd dist && grep '  easydeploy-' ../release/assets.sha256 | sha256sum -c -)
+      - name: Draft controller release for manual component review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes \
+            dist/easydeploy-darwin-arm64 dist/easydeploy-linux-amd64 dist/easydeploy-linux-arm64 release/assets.sha256

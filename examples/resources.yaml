@@ -1,0 +1,12 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Deployment
+metadata: {name: p2-demo}
+spec:
+  nodes:
+    - {name: self, address: localhost, transport: local}
+  resources:
+    - id: message
+      node: self
+      type: file
+      artifact: message.txt
+      path: /tmp/easydeploy-p2-message.txt

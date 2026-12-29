@@ -1,0 +1,11 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Component
+name: echo
+packageVersion: "1"
+versions: ["1"]
+schema: echo.schema.json
+topologies:
+  standalone: {min: 1, max: 1}
+defaults: {port: 19089}
+services:
+  - {name: listener, binary: echo-test, port: port, check: tcp, seed: echo.tpl}

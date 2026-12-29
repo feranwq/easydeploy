@@ -1,0 +1,22 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Deployment
+metadata: {name: site-helm}
+spec:
+  nodes: [{name: control, address: localhost, transport: local}]
+  components:
+    - name: middleware
+      type: helm
+      method: helm
+      nodes: [control]
+      config:
+        namespace: middleware
+        kubeconfig: file:/etc/easydeploy/admin.kubeconfig
+        releases:
+          - {name: prometheus, chart: prometheus}
+          - name: grafana
+            chart: grafana
+            dependsOn: [prometheus]
+            values: {existingSecret: grafana-auth, prometheusService: prometheus}
+          - {name: minio, chart: minio, values: {existingSecret: minio-auth}}
+          - {name: rabbitmq, chart: rabbitmq, values: {existingSecret: rabbitmq-auth}}
+          - {name: elasticsearch, chart: elasticsearch, values: {existingSecret: elasticsearch-auth}}

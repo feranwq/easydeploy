@@ -1,0 +1,13 @@
+{
+ "$schema":"http://json-schema.org/draft-07/schema#",
+ "type":"object","additionalProperties":false,
+ "required":["passwordRef","port","sentinelPort","proxyPort","downAfterMs"],
+ "properties":{
+  "passwordRef":{"type":"string","pattern":"^file:/[^\\n]+$"},
+  "port":{"type":"integer","minimum":1024,"maximum":65535},
+  "sentinelPort":{"type":"integer","minimum":1024,"maximum":65535},
+  "proxyPort":{"oneOf":[{"const":0},{"type":"integer","minimum":1024,"maximum":65535}]},
+  "downAfterMs":{"type":"integer","minimum":2000,"maximum":60000},
+  "primary":{"type":"string","minLength":1}
+ }
+}

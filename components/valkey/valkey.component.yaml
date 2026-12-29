@@ -1,0 +1,29 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Component
+name: valkey
+packageVersion: "1.0.0"
+versions: ["9.2.2"]
+schema: valkey.schema.json
+topologies:
+  standalone: {min: 1, max: 1}
+  replication: {min: 2}
+  sentinel: {min: 3}
+defaults: {port: 6379, sentinelPort: 26379, proxyPort: 0, downAfterMs: 5000}
+services:
+  - name: server
+    binary: valkey-server-{{.Version}}-{{.Arch}}
+    port: port
+    seed: valkey-server.tpl
+    check: replication
+  - name: sentinel
+    mode: sentinel
+    binary: valkey-server-{{.Version}}-{{.Arch}}
+    port: sentinelPort
+    seed: valkey-sentinel.tpl
+    args: --sentinel
+    check: sentinel
+  - name: proxy
+    binary: ed-proxy-{{.Arch}}
+    port: proxyPort
+    optional: true
+    check: proxy

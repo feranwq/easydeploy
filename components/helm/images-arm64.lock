@@ -1,0 +1,5 @@
+prometheus docker.io/prom/prometheus:v3.5.0 sha256:5a1d4a6d0adfd8f785bb0f1243f2a90457e508eaf5eb7e958aa5ea1463020fcb
+grafana docker.io/grafana/grafana:12.1.1 sha256:084f3a553cf1777e85018b325d51228a6edb99d70730044bb6c56f5b04be3932
+minio docker.io/bitnamilegacy/minio:2025.7.23 sha256:620ef4fff93807a56b20df799e4329c346d7dd46277f862f6fbe3f5113ce4ff5
+rabbitmq docker.io/library/rabbitmq:4.1.3-alpine sha256:a29c8a58ff36ee66e568b160077fe401d7a60e8f535ccb6e7fd0d3654fd1e130
+elasticsearch docker.io/library/elasticsearch:8.17.0 sha256:ee222e626a6c5cfd7f0c4b4bbde05b4057061048745c75780b4b5dad8c2c9184

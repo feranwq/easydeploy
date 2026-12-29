@@ -1,0 +1,30 @@
+{
+  "valkey-9.2.2": {
+    "Version": "9.2.2",
+    "Source": "scripts/valkey-bundle.sh",
+    "Targets": "arm64,amd64",
+    "Manifest": "f9077a3c7e556cff5086b9fb7b633c5700dc9158ee0ef1eda42b6de25bafdc76",
+    "Trust": "e9e835024c4e6ca989500afe1cb54f7b17d9615ac18aad0a5239bb2d99c61670"
+  },
+  "mysql-8.4": {
+    "Version": "8.4.8,8.4.9",
+    "Source": "components/mysql/rpm.sha256",
+    "Targets": "arm64,amd64",
+    "Manifest": "66202193be85a93faf1af120c1d1da35f2c3cd538b56747cf7384ebbbca6d83c",
+    "Trust": "d06ee4f947cc39c5dae2ef94085a35bd0a6e3f520dedfbb7c9a43b5d9b8557e3"
+  },
+  "kubernetes": {
+    "Version": "1.34.0,1.34.3",
+    "Source": "docs/P6-acceptance.md",
+    "Targets": "arm64",
+    "Manifest": "f1ed85751c33eced5b56e15f4ed69c1b18996e1f52337ab44e4b28794a12e377",
+    "Trust": "0c262c246d213d338a10cfe9dd13ea49ddb242780b525b38e054b596ade368f0"
+  },
+  "helm": {
+    "Version": "1.0.0",
+    "Source": "components/helm/images-arm64.lock",
+    "Targets": "arm64",
+    "Manifest": "e28f1217f1c64aabd09bf77a34286dff9b63a84b02c080185e5c2f1e48dea8fa",
+    "Trust": "333bc87b390d8849f4c1e6a7c93d6af8c42dece4aeadb115c806ee87c72bf1c2"
+  }
+}

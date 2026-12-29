@@ -1,0 +1,18 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Deployment
+metadata: {name: mysql-external}
+spec:
+  connection: {user: root, credentialRef: agent}
+  nodes:
+    - {name: n1, address: 192.0.2.11, arch: arm64}
+  components:
+    - name: data
+      type: mysql
+      mode: external
+      version: "8.4.8"
+      nodes: [n1]
+      config:
+        port: 3306
+        user: observer
+        passwordRef: file:/etc/easydeploy/observer.password
+        # tlsCertSHA256: "<verified server certificate SHA256, lowercase hex>"

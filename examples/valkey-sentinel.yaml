@@ -1,0 +1,22 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Deployment
+metadata: {name: site-sentinel}
+spec:
+  connection: {user: root, credentialRef: agent}
+  nodes:
+    - {name: n1, address: 192.0.2.11}
+    - {name: n2, address: 192.0.2.12}
+    - {name: n3, address: 192.0.2.13}
+  components:
+    - name: cache
+      type: valkey
+      method: binary
+      version: "9.2.2"
+      mode: sentinel
+      nodes: [n1, n2, n3]
+      config:
+        passwordRef: file:/etc/easydeploy/valkey.password
+        port: 6379
+        sentinelPort: 26379
+        proxyPort: 16379
+        downAfterMs: 5000

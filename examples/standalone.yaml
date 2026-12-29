@@ -1,0 +1,14 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Deployment
+metadata: {name: standalone}
+spec:
+  connection: {user: deploy, become: sudo, credentialRef: agent}
+  nodes:
+    - {name: n1, address: 192.0.2.11}
+  groups:
+    data: [n1]
+  components:
+    - name: primary
+      type: redis
+      mode: standalone
+      nodes: "@data"
