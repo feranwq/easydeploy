@@ -1,6 +1,6 @@
 # EasyDeploy on Kubernetes v@VERSION@ (Linux @ARCH@)
 
-The [test run](https://github.com/feranwq/easydeploy/actions/runs/52771415313) used the public [EasyDeploy @PRODUCT@ release](https://github.com/feranwq/easydeploy/releases/tag/@PRODUCT@). The controller is `easydeploy-linux-@ARCH@`. Verify its SHA-256 against the [pinned manifest](https://github.com/feranwq/easydeploy/blob/a8755c9222cd7c60923ae4d3efd490724ebfb047/release/assets.sha256).
+The [test run](https://github.com/feranwq/easydeploy/actions/runs/52796765861) used the public [EasyDeploy @PRODUCT@ release](https://github.com/feranwq/easydeploy/releases/tag/@PRODUCT@). The controller is `easydeploy-linux-@ARCH@`. Verify its SHA-256 against the [pinned manifest](https://github.com/feranwq/easydeploy/blob/6e31200b761b67015efdf1d020ed530bdc91a9d9/release/assets.sha256).
 
 ## Reproduce in a disposable environment
 
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: feranwq/easydeploy
-          ref: a8755c9222cd7c60923ae4d3efd490724ebfb047
+          ref: 6e31200b761b67015efdf1d020ed530bdc91a9d9
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
@@ -33,8 +33,8 @@ jobs:
           path: evidence/
 ```
 
-3. The [deployment script](https://github.com/feranwq/easydeploy/blob/a8755c9222cd7c60923ae4d3efd490724ebfb047/tests/p9/deploy.sh) downloads and verifies the published installer, prepares a signed kit with upstream v@VERSION@ binaries, containerd 2.4.4, runc 1.6.1 and CNI plugins 1.10.0, and installs over SSH. Two Ubuntu 24.04 systemd containers share the runner kernel. One is the control plane and one is a worker. The script installs Kindnet, removes the control-plane scheduling taint and checks the repeated plan for changes. There is no dynamic storage provisioner.
-4. The [test script](https://github.com/feranwq/easydeploy/blob/a8755c9222cd7c60923ae4d3efd490724ebfb047/tests/p9/conformance.sh) uses the cluster admin kubeconfig on the runner and Sonobuoy 0.57.6. The core commands are
+3. The [deployment script](https://github.com/feranwq/easydeploy/blob/6e31200b761b67015efdf1d020ed530bdc91a9d9/tests/p9/deploy.sh) downloads and verifies the published installer, prepares a signed kit with upstream v@VERSION@ binaries, containerd 2.4.4, runc 1.6.1 and CNI plugins 1.10.0, and installs over SSH. Two Ubuntu 24.04 systemd containers share the runner kernel. One is the control plane and one is a worker. The script installs Kindnet, removes the control-plane scheduling taint and checks the repeated plan for changes. There is no dynamic storage provisioner.
+4. The [test script](https://github.com/feranwq/easydeploy/blob/6e31200b761b67015efdf1d020ed530bdc91a9d9/tests/p9/conformance.sh) uses the cluster admin kubeconfig on the runner and Sonobuoy 0.57.6. The core commands are
 
 ```sh
 ./sonobuoy run --mode=certified-conformance --kubernetes-version v@VERSION@ \

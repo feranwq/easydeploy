@@ -76,7 +76,7 @@ This release targets new deployments. It does not import legacy installer state.
 
 ### Kubernetes conformance testing
 
-[The recorded run](https://github.com/feranwq/easydeploy/actions/runs/52771415313) downloaded the [v0.9.0-rc.1 Linux binaries](https://github.com/feranwq/easydeploy/releases/tag/v0.9.0-rc.1) and checked each version and SHA-256 before deployment. Each native Ubuntu VM hosted a control plane and a worker in separate systemd containers sharing one kernel. Both nodes were schedulable. The tests had network access.
+[The recorded run](https://github.com/feranwq/easydeploy/actions/runs/52796765861) downloaded the [v0.9.0 Linux binaries](https://github.com/feranwq/easydeploy/releases/tag/v0.9.0) and checked each version and SHA-256 before deployment. Each native Ubuntu VM hosted a control plane and a worker in separate systemd containers sharing one kernel. Both nodes were schedulable. The tests had network access.
 
 | Kubernetes | AMD64 | ARM64 |
 | --- | --- | --- |
