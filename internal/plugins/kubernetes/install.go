@@ -295,10 +295,29 @@ func (c *cluster) configureDNS() error {
 	if !strings.Contains(core, "forward . /etc/resolv.conf") {
 		return nil
 	}
-	core = regexp.MustCompile("(?s)forward [.] /etc/resolv[.]conf [{][^}]*[}]").ReplaceAllString(core, "")
-	if strings.Contains(core, "/etc/resolv.conf") {
-		return errors.New("unexpected CoreDNS template")
+	core, e = offlineCorefile(core)
+	if e != nil {
+		return e
 	}
 	patch, _ := json.Marshal(map[string]any{"data": map[string]string{"Corefile": core + "\n"}})
 	return c.write(c.first, kubectl+"-n kube-system patch configmap coredns --type=merge --patch-file=/dev/stdin", string(patch))
+}
+
+// A search domain inherited from the host may be tried before the absolute
+// service name. SERVFAIL stops some resolvers; NXDOMAIN allows the next try.
+// Keep kubernetes authoritative for cluster and reverse records.
+func offlineCorefile(core string) (string, error) {
+	core = regexp.MustCompile("(?s)forward [.] /etc/resolv[.]conf [{][^}]*[}]").ReplaceAllString(core, "")
+	if strings.Contains(core, "/etc/resolv.conf") || !strings.HasPrefix(strings.TrimSpace(core), ".:53 {") || !strings.Contains(core, "kubernetes cluster.local ") {
+		return "", errors.New("unexpected CoreDNS template")
+	}
+	core = strings.Replace(core, ".:53 {", "cluster.local:53 in-addr.arpa:53 ip6.arpa:53 {", 1)
+	return core + `
+.:53 {
+    errors
+    template ANY ANY {
+        rcode NXDOMAIN
+    }
+}
+`, nil
 }

@@ -168,3 +168,21 @@ func TestVersionMatrix(t *testing.T) {
 		}
 	}
 }
+
+func TestOfflineCorefile(t *testing.T) {
+	core, err := offlineCorefile(`.:53 {
+ kubernetes cluster.local in-addr.arpa ip6.arpa {
+   fallthrough in-addr.arpa ip6.arpa
+ }
+ forward . /etc/resolv.conf {
+    max_concurrent 1000
+ }
+ cache 30
+}`)
+	if err != nil || strings.Contains(core, "forward") || !strings.Contains(core, "rcode NXDOMAIN") || !strings.HasPrefix(core, "cluster.local:53 in-addr.arpa:53 ip6.arpa:53 {") {
+		t.Fatal(core, err)
+	}
+	if _, err := offlineCorefile("unexpected"); err == nil {
+		t.Fatal("modified unknown zone")
+	}
+}
