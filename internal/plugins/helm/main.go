@@ -27,16 +27,6 @@ import (
 	"time"
 )
 
-type spec struct {
-	Name, Chart string
-	DependsOn   []string
-	Values      map[string]any
-}
-type options struct {
-	Kubeconfig, Namespace string
-	TimeoutSeconds        int
-	Releases              []spec
-}
 type state struct {
 	Cluster, Namespace, Owner string
 	Charts                    map[string]string
@@ -47,6 +37,11 @@ type info struct {
 	Changed               []string
 }
 type manager struct {
+	source, dest string
+	catalog      catalog
+	reports      map[string]summary
+	renderers    map[string]renderer
+	labels       map[string]map[string]string
 	req          plugin.Request
 	opts         options
 	st           state
@@ -60,7 +55,7 @@ type manager struct {
 }
 
 var label = regexp.MustCompile("^[a-z]([a-z0-9-]{0,38}[a-z0-9])?$")
-var methods = []string{"install", "upgrade", "rollback", "verify", "status", "validate"}
+var methods = []string{"install", "upgrade", "rollback", "verify", "status", "validate", "render"}
 
 func digest(v any) string { data, _ := json.Marshal(v); return artifact.Sum(data) }
 func changed(a, b map[string]any) []string {
@@ -110,8 +105,34 @@ func (m *manager) validate(p plugin.Request) error {
 	}
 	m.specs = map[string]spec{}
 	m.charts = map[string]*chart.Chart{}
+	if m.dest != "" || p.Assets["charts.json"] != "" {
+		m.catalog = catalog{}
+		if m.dest == "" {
+			b, err := os.ReadFile(p.Assets["charts.json"])
+			if err != nil || json.Unmarshal(b, &m.catalog) != nil || len(m.catalog) == 0 {
+				return errors.New("invalid signed chart catalog")
+			}
+		}
+		m.reports = map[string]summary{}
+		m.renderers = map[string]renderer{}
+		m.labels = map[string]map[string]string{}
+	} else if o.Global != nil || o.Provider != "" || p.Operation == "render" {
+		return errors.New("use package helm -f for custom charts")
+	}
 	for _, s := range o.Releases {
-		if !label.MatchString(s.Name) || m.specs[s.Name].Name != "" || !slices.Contains([]string{"minio", "rabbitmq", "elasticsearch", "prometheus", "grafana"}, s.Chart) {
+		if !label.MatchString(s.Name) || m.specs[s.Name].Name != "" || s.Chart == "" {
+			return errors.New("invalid or duplicate release")
+		}
+		if m.catalog != nil {
+			if err := m.custom(s); err != nil {
+				return fmt.Errorf("%s: %w", s.Name, err)
+			}
+			continue
+		}
+		if s.Provider != "" || s.Version != "" || s.SHA256 != "" || s.Ingress != nil || s.Ingresses != nil || len(s.ValuesFiles) > 0 {
+			return errors.New("use package helm -f for custom charts")
+		}
+		if !slices.Contains([]string{"minio", "rabbitmq", "elasticsearch", "prometheus", "grafana"}, s.Chart) {
 			return errors.New("invalid or duplicate release")
 		}
 		if old := m.st.Charts[s.Name]; old != "" && old != s.Chart {
@@ -258,10 +279,14 @@ func (m *manager) read(n string) (info, error) {
 	if errors.Is(e, driver.ErrReleaseNotFound) && m.st.Charts[n] == "" {
 		return info{Status: "absent"}, nil
 	}
-	if e != nil || r.Config["edOwner"] != m.st.Owner || r.Chart.Name() != m.specs[n].Chart {
+	if e != nil || !m.owned(n, r) {
 		return info{}, fmt.Errorf("%s: release missing or owned elsewhere", n)
 	}
-	return info{r.Version, r.Info.Status.String(), r.Chart.Metadata.Version, digest(r.Config), changed(r.Config, m.specs[n].Values)}, nil
+	keys := changed(r.Config, m.specs[n].Values)
+	if m.catalog != nil && r.Labels["ed-template"] != m.labels[n]["ed-template"] {
+		keys = append(keys, "chart/ingress")
+	}
+	return info{r.Version, r.Info.Status.String(), r.Chart.Metadata.Version, digest(r.Config), keys}, nil
 }
 func (m *manager) observe() error {
 	if e := m.connect(); e != nil {
@@ -292,7 +317,7 @@ func (m *manager) plan() error {
 			op = "rollback"
 			v, _ := strconv.Atoi(m.req.Version)
 			r, e := m.cfg.Releases.Get(n, v)
-			if e != nil || v >= i.Revision || r.Config["edOwner"] != m.st.Owner || r.Chart.Name() != m.specs[n].Chart || r.Info.Status != release.StatusSuperseded && r.Info.Status != release.StatusDeployed {
+			if e != nil || v >= i.Revision || !m.owned(n, r) || r.Info.Status != release.StatusSuperseded && r.Info.Status != release.StatusDeployed {
 				return errors.New("select earlier successful owned revision")
 			}
 		} else if i.Revision == 0 {
@@ -314,6 +339,17 @@ func (m *manager) ready(n string) error {
 	i, e := m.read(n)
 	if e != nil || i.Status != "deployed" {
 		return fmt.Errorf("%s: release not deployed", n)
+	}
+	if m.catalog != nil {
+		r, e := m.cfg.Releases.Last(n)
+		if e != nil {
+			return e
+		}
+		resources, e := m.cfg.KubeClient.Build(strings.NewReader(r.Manifest), false)
+		if e != nil {
+			return e
+		}
+		return m.cfg.KubeClient.Wait(resources, 5*time.Second)
 	}
 	d, e := m.client.AppsV1().Deployments(m.opts.Namespace).Get(context.Background(), n, meta.GetOptions{})
 	if e != nil || d.Status.ObservedGeneration < d.Generation || d.Status.AvailableReplicas != 1 || d.Status.UpdatedReplicas != 1 {
@@ -347,6 +383,10 @@ func (m *manager) execute(step string) error {
 		a.Namespace = m.opts.Namespace
 		a.Wait = true
 		a.Timeout = m.timeout
+		if m.catalog != nil {
+			a.Labels = m.labels[n]
+			a.PostRenderer = m.renderers[n]
+		}
 		_, e = a.Run(ch, vals)
 	case "upgrade":
 		a := action.NewUpgrade(m.cfg)
@@ -354,6 +394,10 @@ func (m *manager) execute(step string) error {
 		a.Wait = true
 		a.Timeout = m.timeout
 		a.ResetValues = true
+		if m.catalog != nil {
+			a.Labels = m.labels[n]
+			a.PostRenderer = m.renderers[n]
+		}
 		_, e = a.Run(n, ch, vals)
 	case "rollback":
 		a := action.NewRollback(m.cfg)
@@ -388,13 +432,16 @@ func New() plugin.Handler {
 			r.Actions = methods
 		case "Validate":
 			e = m.validate(p)
+			if p.Operation == "render" {
+				r.Report = m.reports
+			}
 		case "Observe":
 			e = m.observe()
 			r.Report = m.observed
 		case "Plan":
 			e = m.plan()
 			r.Actions = m.steps
-			r.Report = []any{m.st, m.observed}
+			r.Report = []any{m.st, m.observed, m.reports, digest(m.specs)}
 		case "Action":
 			e = m.execute(p.Step)
 		case "Verify":
@@ -433,6 +480,7 @@ func (m *manager) preflight() error {
 		op, n, _ := strings.Cut(step, "/")
 		ch := m.charts[n]
 		vals := m.specs[n].Values
+		report := m.reports[n]
 		if op == "rollback" {
 			v, _ := strconv.Atoi(m.req.Version)
 			r, e := m.cfg.Releases.Get(n, v)
@@ -441,42 +489,75 @@ func (m *manager) preflight() error {
 			}
 			ch = r.Chart
 			vals = r.Config
+			if m.catalog != nil {
+				report = summary{}
+				if err := report.inspect([]byte(r.Manifest), nil); err != nil {
+					return err
+				}
+				for _, hook := range r.Hooks {
+					if err := report.inspect([]byte(hook.Manifest), nil); err != nil {
+						return err
+					}
+				}
+			}
 		}
-		if ref, ok := vals["existingSecret"].(string); ok {
+		for _, ref := range report.PullSecrets {
+			if slices.Contains(report.Kinds, "Secret/"+ref) {
+				continue
+			}
+			if _, err := m.client.CoreV1().Secrets(m.opts.Namespace).Get(ctx, ref, meta.GetOptions{}); err != nil {
+				return fmt.Errorf("%s: missing image pull Secret %s", n, ref)
+			}
+		}
+		for _, ref := range report.Secrets {
+			if slices.Contains(report.Kinds, "Secret/"+ref) {
+				continue
+			}
+			secret, e := m.client.CoreV1().Secrets(m.opts.Namespace).Get(ctx, ref, meta.GetOptions{})
+			if e != nil || len(secret.Data["tls.crt"]) == 0 || len(secret.Data["tls.key"]) == 0 {
+				return fmt.Errorf("%s: missing TLS Secret %s", n, ref)
+			}
+		}
+		if ref, ok := vals["existingSecret"].(string); ok && m.catalog == nil {
 			secret, e := m.client.CoreV1().Secrets(m.opts.Namespace).Get(ctx, ref, meta.GetOptions{})
 			if e != nil || len(secret.Data["password"]) == 0 {
 				return fmt.Errorf("%s: missing password in referenced Secret", n)
 			}
 		}
-		tag, _ := ch.Values["image"].(string)
-		eligible := 0
-		for _, node := range nodes.Items {
-			if node.Spec.Unschedulable {
-				continue
-			}
-			blocked := false
-			for _, t := range node.Spec.Taints {
-				if t.Effect == "NoSchedule" || t.Effect == "NoExecute" {
-					blocked = true
-				}
-			}
-			if blocked {
-				continue
-			}
-			eligible++
-			found := false
-			for _, img := range node.Status.Images {
-				if slices.Contains(img.Names, tag) {
-					found = true
-					break
-				}
-			}
-			if !found {
-				return fmt.Errorf("%s: %s not advertised on %s, check containerd and kubelet inventory", n, tag, node.Name)
-			}
+		if m.catalog == nil {
+			tag, _ := ch.Values["image"].(string)
+			report.Images = []string{tag}
 		}
-		if eligible == 0 {
-			return errors.New("no schedulable untainted nodes")
+		for _, tag := range report.Images {
+			eligible := 0
+			for _, node := range nodes.Items {
+				if node.Spec.Unschedulable {
+					continue
+				}
+				blocked := false
+				for _, t := range node.Spec.Taints {
+					if t.Effect == "NoSchedule" || t.Effect == "NoExecute" {
+						blocked = true
+					}
+				}
+				if blocked {
+					continue
+				}
+				eligible++
+				found := false
+				for _, img := range node.Status.Images {
+					if slices.ContainsFunc(img.Names, func(x string) bool { return Canonical(x) == Canonical(tag) }) {
+						found = true
+						break
+					}
+				}
+				if !found {
+					return fmt.Errorf("%s: %s not advertised on %s, check containerd and kubelet inventory", n, tag, node.Name)
+				}
+			}
+			if eligible == 0 {
+				return errors.New("no schedulable untainted nodes")
+			}
 		}
 	}
 	return nil

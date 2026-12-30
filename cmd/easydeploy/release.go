@@ -154,6 +154,24 @@ func sources(root, components string, localKey ed25519.PublicKey, controllers []
 		b, e := artifact.Verify(filepath.Join(root, prefix+".edbundle"), filepath.Join(root, prefix+".pub"), "")
 		if e == nil && localKey != nil {
 			pin.Manifest = b.Digest
+			if n == "kubernetes" {
+				var versions []string
+				for file := range b.Files {
+					if version, ok := strings.CutPrefix(file, "kube-"); ok {
+						v, arch, ok := strings.Cut(strings.TrimSuffix(version, ".tgz"), "-")
+						if !ok || arch != "amd64" && arch != "arm64" || len(versions) > 0 && pin.Targets != arch {
+							return l, fmt.Errorf("invalid Kubernetes artifact %s", file)
+						}
+						pin.Targets = arch
+						versions = append(versions, v)
+					}
+				}
+				if len(versions) == 0 {
+					return l, errors.New("missing Kubernetes versions")
+				}
+				sort.Strings(versions)
+				pin.Version = strings.Join(versions, ",")
+			}
 			l.Components[n] = pin
 		}
 		if e != nil || b.Digest != pin.Manifest {
@@ -167,6 +185,10 @@ func sources(root, components string, localKey ed25519.PublicKey, controllers []
 		switch n {
 		case "helm":
 			examples = "helm"
+			if b.Files["charts.json"] != "" {
+				examples = "helm-bitnami"
+				paths = append(paths, "docs/helm-charts.md")
+			}
 		case "mysql-8.4":
 			examples = "mysql-standalone mysql-replication mysql-mgr mysql-external"
 		case "kubernetes":

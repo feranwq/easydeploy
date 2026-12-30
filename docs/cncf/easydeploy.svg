@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 422 84" width="422" height="84" role="img" aria-labelledby="title">
+<title id="title">EasyDeploy</title>
+<rect width="422" height="84" rx="16" fill="#fff"/>
+<path fill="#1461c8" d="M12 25 43 8l31 17-31 17zM12 33l31 17 31-17v12L43 62 12 45z"/>
+<path fill="#008574" d="m12 52 31 17 31-17v9L43 78 12 61z"/>
+<g fill="none" stroke="#132943" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M117 20H94v40h23M94 39h20 M149 32v28m0-14a12 14 0 1 1-24 0 12 14 0 1 1 24 0 M178 35c-6-6-20-4-20 3 0 10 21 5 21 15 0 8-15 10-22 4 M186 32l12 28m11-28-14 35q-2 6-9 6 M220 20h10c26 0 26 40 0 40h-10z M260 46h23c0-19-24-19-24 0 0 14 14 18 23 11 M293 32v41m0-27a12 14 0 1 0 24 0 12 14 0 1 0-24 0 M327 18v37q0 5 5 5 M341 46a12 14 0 1 0 24 0 12 14 0 1 0-24 0 M373 32l12 28m11-28-14 35q-2 6-9 6"/>
+</g></svg>

@@ -119,3 +119,70 @@ func TestStandbyAndUpgrade(t *testing.T) {
 		t.Fatal("accepted corrupt snapshot")
 	}
 }
+
+func TestVersionMatrix(t *testing.T) {
+	for _, v := range []string{"1.37.4", "1.38.0"} {
+		for _, arch := range []string{"amd64", "arm64"} {
+			for _, mode := range []string{"single", "multi", "ha"} {
+				t.Run(v+"/"+arch+"/"+mode, func(t *testing.T) {
+					p := request(t, mode)
+					p.Deployment = []byte(strings.NewReplacer(initial, v, "arm64", arch).Replace(string(p.Deployment)))
+					p.Assets = map[string]string{
+						"kube-" + v + "-" + arch + ".tgz":   "kube",
+						"runtime-" + arch + ".tgz":          "runtime",
+						"images-" + v + "-" + arch + ".tgz": "images",
+						"kindnet.yaml":                      "cni", "storage.yaml": "storage",
+					}
+					c := new(cluster)
+					if err := c.validate(p); err != nil {
+						t.Fatal(err)
+					}
+					if !strings.Contains(c.initConfig(), "kubernetesVersion: v"+v+"\n") || c.st.Version != v {
+						t.Fatal(c.initConfig())
+					}
+					c.st.UID = "bound"
+					c.st.Configured = true
+					p.State, _ = json.Marshal(c.st)
+					p.Operation = "upgrade"
+					p.Version = patch
+					if new(cluster).validate(p) == nil {
+						t.Fatal("accepted downgrade")
+					}
+					p.Operation = "install"
+					other := p
+					other.Deployment = []byte(strings.Replace(string(p.Deployment), v, initial, 1))
+					other.Assets = nil
+					if new(cluster).validate(other) == nil {
+						t.Fatal("adopted incompatible state")
+					}
+					for _, key := range []string{"kube-" + v + "-" + arch + ".tgz", "images-" + v + "-" + arch + ".tgz", "runtime-" + arch + ".tgz", "kindnet.yaml"} {
+						value := p.Assets[key]
+						delete(p.Assets, key)
+						if err := new(cluster).validate(p); err == nil || !strings.Contains(err.Error(), key) {
+							t.Fatal(key, err)
+						}
+						p.Assets[key] = value
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestOfflineCorefile(t *testing.T) {
+	core, err := offlineCorefile(`.:53 {
+ kubernetes cluster.local in-addr.arpa ip6.arpa {
+   fallthrough in-addr.arpa ip6.arpa
+ }
+ forward . /etc/resolv.conf {
+    max_concurrent 1000
+ }
+ cache 30
+}`)
+	if err != nil || strings.Contains(core, "forward") || !strings.Contains(core, "rcode NXDOMAIN") || !strings.HasPrefix(core, "cluster.local:53 in-addr.arpa:53 ip6.arpa:53 {") {
+		t.Fatal(core, err)
+	}
+	if _, err := offlineCorefile("unexpected"); err == nil {
+		t.Fatal("modified unknown zone")
+	}
+}

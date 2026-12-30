@@ -43,3 +43,18 @@ tests/p7.sh --disposable-cluster
 | manifest.json | e28f1217f1c64aabd09bf77a34286dff9b63a84b02c080185e5c2f1e48dea8fa |
 
 真实升级与故障回滚覆盖 Prometheus 的 Helm values 修订。没有验证五种软件跨版本升级、旧业务数据迁移、HA、中间件灾备、AMD64 目标或生产负载。外部数据库测试在独立实例上进行，应用监控覆盖 Grafana 数据源和 Prometheus 就绪性，不包含主机采集器验收。
+
+## Bitnami 与通用 Chart 重构验收
+
+在独立的 Docker internal 网络中运行单节点 Linux ARM64 K3s v1.34.3+k3s1，控制端使用内置 Helm SDK。测试期间未使用现有集群。配置见 [接入手册](helm-charts.md)。使用 [示例](../examples/helm-bitnami.yaml) 所列的 Bitnami NGINX 22.1.1 官方 OCI Chart 和内含的 common，另建通用 Chart 提供第二个 Service，指向同一组 NGINX Pod。
+
+| 检查 | 实际结果 |
+| --- | --- |
+| 第三方输入 | OCI 按版本下载，校验 Chart tgz 摘要。另在禁网容器使用本地 tgz 和 Docker save 归档重新打包，验签解包共 15 个文件。删除准备目录的源 tgz 后仍可 render |
+| 镜像 | ARM64 节点用 bundle load-images 导入。K3s 的 containerd socket 在临时节点内映射到标准路径。容器实际策略为 Never |
+| 公共变量 | 多入口路径、镜像仓库、拉取凭据、存储类、注解合并和显式 false 通过单元测试。第二次实装读取 valuesFiles 的 Pod 标签，内联副本数 2 覆盖文件值 3，结果为 2/2 |
+| 入口 | Bitnami 原生入口 web.lab.example.com 和通用入口 demo.lab.example.com 共享 class、注解及 wildcard Secret。测试用 Traefik 3.5.4 监听名为 nginx 的 IngressClass。通过本地 8443 指定 SNI 与 Host，验证证书和响应正文，两次均为 HTTP 200。第二次部署覆盖主域名并关闭 demo 入口，实际只生成一个入口 |
+| 生命周期 | 按 web、demo 顺序安装为 revision 1。修改公共域名并扩容后两个 release 均为 revision 2，Deployment 为 2/2。逐个回滚至 revision 1 的配置，生成 revision 3，恢复原域名和 1/1 副本。恢复部署文件后 verify 通过，再次计划为零变更 |
+| 拒绝异常输入 | 重复域名、缺 TLS Secret、未锁定镜像、Chart 版本不符、架构不符均被拦截。旧版五组件包通过 plugin validate |
+
+测试镜像使用本机已有的 docker.io/library/nginx:1.27-alpine。为此仅在临时环境允许替换镜像并调整端口、默认初始化容器、探针和安全上下文。未验证 Bitnami 默认镜像、生产证书、外部 DNS、多节点、AMD64 实装及持久卷供应。首次导入后 kubelet 上报延迟，临时节点重启后预检通过。部署现场应先检查 CRI 和节点清单。

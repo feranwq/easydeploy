@@ -111,11 +111,7 @@ func (c *cluster) observe() error {
 		}
 		machines[o.Machine] = true
 		c.seen[n] = o
-		for _, key := range []string{"kube-" + patch + "-" + o.Arch + ".tgz", "images-" + patch + "-" + o.Arch + ".tgz", "runtime-" + o.Arch + ".tgz", "kube-" + initial + "-" + o.Arch + ".tgz", "images-" + initial + "-" + o.Arch + ".tgz", "kindnet.yaml", "storage.yaml"} {
-			if c.req.Assets[key] == "" {
-				return fmt.Errorf("missing %s", key)
-			}
-		}
+
 	}
 	if c.st.UID != "" {
 		return c.identity()

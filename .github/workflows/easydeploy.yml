@@ -44,6 +44,7 @@ jobs:
           test "$(dist/easydeploy-linux-amd64 version | awk 'NR==1 {print $2}')" = "${GITHUB_REF_NAME#v}"
           mv dist/easydeploy dist/easydeploy-darwin-arm64
           (cd dist && sha256sum -c ../release/assets.sha256)
+          sh scripts/notices.sh > dist/THIRD_PARTY_NOTICES.txt
       - name: Draft EasyDeploy tools only
         env:
           GH_TOKEN: ${{ github.token }}
@@ -53,4 +54,5 @@ jobs:
             exit 0
           fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes \
-            dist/easydeploy-darwin-arm64 dist/easydeploy-linux-* release/assets.sha256
+            dist/easydeploy-darwin-arm64 dist/easydeploy-linux-* release/assets.sha256 \
+            LICENSE NOTICE THIRD_PARTY_NOTICES.md dist/THIRD_PARTY_NOTICES.txt

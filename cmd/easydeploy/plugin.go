@@ -79,6 +79,12 @@ func addPlugin(root *cobra.Command) {
 		}
 		p.Operation = args[0]
 		p.Deployment = raw
+		if name == "helm" {
+			p.DeploymentDir, e = filepath.Abs(filepath.Dir(file))
+			if e != nil {
+				return e
+			}
+		}
 		p.EnvironmentID = s.UUID
 		p.State = s.Plugin
 		p.Assets = map[string]string{}
@@ -112,8 +118,12 @@ func addPlugin(root *cobra.Command) {
 		if p.Operation == "describe" {
 			return printJSON(desc)
 		}
-		if _, e = rpc.Call("Validate", p); e != nil {
+		validated, e := rpc.Call("Validate", p)
+		if e != nil {
 			return e
+		}
+		if p.Operation == "render" && name == "helm" {
+			return printJSON(validated.Report)
 		}
 		if p.Operation == "validate" {
 			return printJSON(map[string]bool{"valid": true})

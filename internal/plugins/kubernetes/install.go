@@ -57,6 +57,9 @@ ctr version
 func (c *cluster) stage(n, v string) error {
 	suffix := v + "-" + c.nodes[n].Arch + ".tgz"
 	for _, k := range []string{"kube-", "images-"} {
+		if k == "kube-" && v == c.versions[0] && v != initial {
+			continue
+		}
 		if e := c.upload(n, k+suffix); e != nil {
 			return e
 		}
@@ -73,13 +76,34 @@ func (c *cluster) prepare(n string, o observation) error {
 	if e := c.upload(n, runtime); e != nil {
 		return e
 	}
-	if e := c.exec(n, "tar xzf "+base+"/"+runtime+" -C /\n"+runtimeConfig); e != nil {
+	config := runtimeConfig
+	if c.versions[0] != initial {
+		key := "kube-" + c.versions[0] + "-" + o.Arch + ".tgz"
+		if e := c.upload(n, key); e != nil {
+			return e
+		}
+		dir := base + "/" + c.versions[0]
+		if e := c.exec(n, "mkdir -p "+dir+"; tar xzf "+base+"/"+key+" -C "+dir); e != nil {
+			return e
+		}
+		bin := dir + "/usr/bin/"
+		version := "v" + c.versions[0]
+		if e := c.exec(n, "test $("+bin+"kubeadm version -o short) = "+version+"; test \"$("+bin+"kubelet --version)\" = 'Kubernetes "+version+"';test $("+bin+"kubectl version --client -o json | awk -F'\"' '/gitVersion/{print $4;exit}') = "+version); e != nil {
+			return fmt.Errorf("check signed Kubernetes binaries: %w", e)
+		}
+		pause, e := c.read(n, bin+"kubeadm config images list --kubernetes-version "+version+" | grep '^registry.k8s.io/pause:'")
+		if e != nil || !regexp.MustCompile(`^registry\.k8s\.io/pause:[0-9.]+$`).MatchString(pause) {
+			return errors.New("unexpected kubeadm pause image")
+		}
+		config = strings.Replace(config, "registry.k8s.io/pause:3.10.1", pause, 1)
+	}
+	if e := c.exec(n, "tar xzf "+base+"/"+runtime+" -C /\n"+config); e != nil {
 		return fmt.Errorf("containerd: %w", e)
 	}
-	if e := c.stage(n, initial); e != nil {
+	if e := c.stage(n, c.versions[0]); e != nil {
 		return fmt.Errorf("base image import: %w", e)
 	}
-	if c.st.Version != initial {
+	if c.st.Version != c.versions[0] {
 		if e := c.stage(n, c.st.Version); e != nil {
 			return e
 		}
@@ -126,7 +150,7 @@ conntrack:
   maxPerCore: 0
   tcpCloseWaitTimeout: 0s
   tcpEstablishedTimeout: 0s
-`, c.ip(c.first), c.registration(c.first), initial, c.opts.Endpoint, c.opts.PodCIDR, c.opts.ServiceCIDR)
+`, c.ip(c.first), c.registration(c.first), c.versions[0], c.opts.Endpoint, c.opts.PodCIDR, c.opts.ServiceCIDR)
 }
 func (c *cluster) initialize(o observation) error {
 	n := c.first
@@ -271,10 +295,29 @@ func (c *cluster) configureDNS() error {
 	if !strings.Contains(core, "forward . /etc/resolv.conf") {
 		return nil
 	}
-	core = regexp.MustCompile("(?s)forward [.] /etc/resolv[.]conf [{][^}]*[}]").ReplaceAllString(core, "")
-	if strings.Contains(core, "/etc/resolv.conf") {
-		return errors.New("unexpected CoreDNS template")
+	core, e = offlineCorefile(core)
+	if e != nil {
+		return e
 	}
 	patch, _ := json.Marshal(map[string]any{"data": map[string]string{"Corefile": core + "\n"}})
 	return c.write(c.first, kubectl+"-n kube-system patch configmap coredns --type=merge --patch-file=/dev/stdin", string(patch))
+}
+
+// A search domain inherited from the host may be tried before the absolute
+// service name. SERVFAIL stops some resolvers; NXDOMAIN allows the next try.
+// Keep kubernetes authoritative for cluster and reverse records.
+func offlineCorefile(core string) (string, error) {
+	core = regexp.MustCompile("(?s)forward [.] /etc/resolv[.]conf [{][^}]*[}]").ReplaceAllString(core, "")
+	if strings.Contains(core, "/etc/resolv.conf") || !strings.HasPrefix(strings.TrimSpace(core), ".:53 {") || !strings.Contains(core, "kubernetes cluster.local ") {
+		return "", errors.New("unexpected CoreDNS template")
+	}
+	core = strings.Replace(core, ".:53 {", "cluster.local:53 in-addr.arpa:53 ip6.arpa:53 {", 1)
+	return core + `
+.:53 {
+    errors
+    template ANY ANY {
+        rcode NXDOMAIN
+    }
+}
+`, nil
 }

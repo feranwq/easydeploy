@@ -6,6 +6,7 @@ import (
 	"context"
 	media "easydeploy"
 	"easydeploy/internal/artifact"
+	k8s "easydeploy/internal/plugins/kubernetes"
 	"errors"
 	"fmt"
 	"io"
@@ -26,6 +27,9 @@ func docker(ctx context.Context, dst io.Writer, args ...string) error {
 }
 
 func (b Builder) helm(ctx context.Context, dir string) error {
+	if b.HelmFile != "" {
+		return b.customHelm(ctx, dir)
+	}
 	const lock = "components/helm/images-arm64.lock"
 	data, e := media.Media.ReadFile(lock)
 	if e != nil {
@@ -89,6 +93,17 @@ func (b Builder) helm(ctx context.Context, dir string) error {
 }
 
 func (b Builder) kubernetes(ctx context.Context, dir string) error {
+	arch := b.K8sArch
+	if arch == "" {
+		arch = "arm64"
+	}
+	machine := map[string]string{"arm64": "aarch64", "amd64": "x86_64"}[arch]
+	if machine == "" {
+		return errors.New("invalid Kubernetes architecture")
+	}
+	if b.K8sVersion == "" {
+		b.K8sVersion = "1.34.0"
+	}
 	export := func(node, file string, args ...string) error {
 		dst := filepath.Join(dir, file)
 		if b.Assets != "" {
@@ -115,17 +130,17 @@ func (b Builder) kubernetes(ctx context.Context, dir string) error {
 				return e
 			}
 			defer r.Close()
-			if _, e = tar.NewReader(r).Next(); e != nil {
-				return e
-			}
-			_, e = io.Copy(io.Discard, r)
-			return e
+			return checkNodeArchive(r, file, arch)
 		}
 		_, e = io.ReadFull(f, make([]byte, 1))
 		return e
 	}
-	for i, node := range []string{b.BaseNode, b.PatchNode} {
-		v := []string{"1.34.0", "1.34.3"}[i]
+	versions, err := k8s.Versions(b.K8sVersion)
+	if err != nil {
+		return err
+	}
+	for i, v := range versions {
+		node := []string{b.BaseNode, b.PatchNode}[i]
 		if b.Assets == "" {
 			if node == "" || strings.HasPrefix(node, "-") {
 				return errors.New("provide --k8s-base and --k8s-patch containers, or --assets")
@@ -134,18 +149,18 @@ func (b Builder) kubernetes(ctx context.Context, dir string) error {
 			if e := docker(ctx, &info, "exec", node, "sh", "-ec", "uname -m; kubeadm version -o short"); e != nil {
 				return e
 			}
-			if strings.TrimSpace(info.String()) != "aarch64\nv"+v {
-				return fmt.Errorf("expected ARM64 kubeadm v%s in %s", v, node)
+			if strings.TrimSpace(info.String()) != machine+"\nv"+v {
+				return fmt.Errorf("expected %s kubeadm v%s in %s", arch, v, node)
 			}
 		}
-		if e := export(node, "kube-"+v+"-arm64.tgz", "tar", "czf", "-", "usr/bin/kubeadm", "usr/bin/kubectl", "usr/bin/kubelet"); e != nil {
+		if e := export(node, "kube-"+v+"-"+arch+".tgz", "tar", "czf", "-", "usr/bin/kubeadm", "usr/bin/kubectl", "usr/bin/kubelet"); e != nil {
 			return e
 		}
-		if e := export(node, "images-"+v+"-arm64.tgz", "sh", "-ec", exportImages, "sh", v); e != nil {
+		if e := export(node, "images-"+v+"-"+arch+".tgz", "sh", "-ec", exportImages, "sh", v, arch); e != nil {
 			return e
 		}
 	}
-	if e := export(b.BaseNode, "runtime-arm64.tgz", "tar", "czf", "-", "usr/local/bin/containerd", "usr/local/bin/containerd-shim-runc-v2", "usr/local/bin/ctr", "usr/local/bin/crictl", "usr/local/sbin/runc", "opt/cni/bin"); e != nil {
+	if e := export(b.BaseNode, "runtime-"+arch+".tgz", "tar", "czf", "-", "usr/local/bin/containerd", "usr/local/bin/containerd-shim-runc-v2", "usr/local/bin/ctr", "usr/local/bin/crictl", "usr/local/sbin/runc", "opt/cni/bin"); e != nil {
 		return e
 	}
 	if e := export(b.BaseNode, "kindnet.yaml", "cat", "/kind/manifests/default-cni.yaml"); e != nil {
@@ -156,8 +171,8 @@ func (b Builder) kubernetes(ctx context.Context, dir string) error {
 
 // Runs only inside the two explicitly selected build containers.
 const exportImages = `images=$(ctr -n k8s.io images ls -q | grep -vE "sha256|-(arm64|amd64):" | grep -E "^(docker.io/kindest/|registry.k8s.io/)")
-if [ "$1" = 1.34.3 ];then images=$(echo "$images"|grep -E "/kube-|/etcd:");else echo "$images"|grep -qx registry.k8s.io/pause:3.10.1;fi
+if [ "$1" = 1.34.3 ];then images=$(echo "$images"|grep -E "/kube-|/etcd:");else echo "$images"|grep -q "^registry.k8s.io/pause:";fi
 file=$(mktemp)
 trap 'rm -f "$file"' EXIT
-ctr -n k8s.io images export --platform linux/arm64 "$file" $images
+ctr -n k8s.io images export --platform linux/"$2" "$file" $images
 gzip -1c "$file"`

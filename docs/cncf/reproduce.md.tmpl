@@ -1,0 +1,46 @@
+# EasyDeploy on Kubernetes v@VERSION@ (Linux @ARCH@)
+
+The [test run](https://github.com/feranwq/easydeploy/actions/runs/52691022316) built EasyDeploy from [this source revision](https://github.com/feranwq/easydeploy/tree/bbbd307d4cf01d45be7d8f83fa1d7e69a12fa570). The embedded version string was inherited from 0.8.0-rc.4. Use the pinned source to reproduce the build. The published rc.4 binaries predate this work.
+
+## Reproduce in a disposable environment
+
+1. Create an empty GitHub repository with Actions enabled and access to the GitHub-hosted `@RUNNER@` runner. Allow outbound access to GitHub, Go modules, upstream package sources and container registries. Use a fresh VM without secrets. The deployment uses privileged containers and changes host networking.
+2. Save the workflow below as `.github/workflows/reproduce.yml` on the default branch. Under Actions select **Reproduce EasyDeploy** and choose **Run workflow**.
+
+```yaml
+name: Reproduce EasyDeploy
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  conformance:
+    runs-on: @RUNNER@
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: feranwq/easydeploy
+          ref: bbbd307d4cf01d45be7d8f83fa1d7e69a12fa570
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.4'
+      - run: bash tests/p9/deploy.sh @VERSION@
+      - run: bash tests/p9/conformance.sh @VERSION@
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: evidence
+          path: evidence/
+```
+
+3. The [deployment script](https://github.com/feranwq/easydeploy/blob/bbbd307d4cf01d45be7d8f83fa1d7e69a12fa570/tests/p9/deploy.sh) builds the installer, prepares a signed kit with upstream v@VERSION@ binaries, containerd 2.4.4, runc 1.6.1 and CNI plugins 1.10.0, and installs over SSH. Two Ubuntu 24.04 systemd containers share the runner kernel. One is the control plane and one is a worker. The script installs Kindnet, removes the control-plane scheduling taint and checks the repeated plan for changes. There is no dynamic storage provisioner.
+4. The [test script](https://github.com/feranwq/easydeploy/blob/bbbd307d4cf01d45be7d8f83fa1d7e69a12fa570/tests/p9/conformance.sh) uses the cluster admin kubeconfig on the runner and Sonobuoy 0.57.6. The core commands are
+
+```sh
+./sonobuoy run --mode=certified-conformance --kubernetes-version v@VERSION@ \
+  --plugin-env=e2e.E2E_EXTRA_GINKGO_ARGS=--procs=4 --wait=205 --timeout=11700
+archive=$(./sonobuoy retrieve)
+./sonobuoy results "$archive"
+```
+
+5. Download the evidence artifact. Verify the server version, both kubelet versions and node architectures. Check that the e2e plugin passed in `summary.txt`. The script extracts `e2e.log` and `junit_01.xml` verbatim from `plugins/e2e/results/global/`. Check all [Conformance] cases for failures, errors and skips. Ginkgo also counts unrelated tests excluded by the certified mode.

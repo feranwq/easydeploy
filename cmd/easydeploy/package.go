@@ -41,9 +41,13 @@ func addPackage(root *cobra.Command) {
 	f.StringVar(&o.key, "key", os.Getenv("ED_SIGN_KEY"), "local signing key (created on first use)")
 	f.StringVar(&o.Cache, "cache", os.Getenv("ED_CACHE"), "verified download cache")
 	f.StringVar(&o.base, "base", os.Getenv("ED_BASE"), "previous unpacked release for a delta")
+	f.StringVarP(&o.HelmFile, "file", "f", "", "Helm deployment for chart and image discovery")
+	f.StringVar(&o.ImageArch, "image-arch", "", "Helm workload architecture (amd64 or arm64)")
 	f.StringVar(&o.Assets, "assets", "", "trusted input directory with helm/ or kubernetes/ exports instead of Docker")
-	f.StringVar(&o.BaseNode, "k8s-base", os.Getenv("ED_K8S_BASE"), "prepared ARM64 Kubernetes 1.34.0 container")
-	f.StringVar(&o.PatchNode, "k8s-patch", os.Getenv("ED_K8S_PATCH"), "prepared ARM64 Kubernetes 1.34.3 container")
+	f.StringVar(&o.K8sVersion, "k8s-version", "1.34.0", "Kubernetes installation version (1.34.0, 1.37.4, 1.38.0)")
+	f.StringVar(&o.K8sArch, "k8s-arch", "arm64", "Kubernetes node architecture (amd64 or arm64)")
+	f.StringVar(&o.BaseNode, "k8s-base", os.Getenv("ED_K8S_BASE"), "prepared base Kubernetes container")
+	f.StringVar(&o.PatchNode, "k8s-patch", os.Getenv("ED_K8S_PATCH"), "prepared Kubernetes 1.34.3 container")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error { return o.run(cmd, append(args, o.components...)) }
 	root.AddCommand(cmd)
 }
@@ -161,8 +165,11 @@ func (o packageOptions) run(cmd *cobra.Command, args []string) error {
 			return errors.New("cache and signing key must be outside the output")
 		}
 	}
-	if o.Assets == "" && slices.Contains(ids, "kubernetes") && (o.BaseNode == "" || o.PatchNode == "") {
-		return errors.New("kubernetes requires --k8s-base and --k8s-patch or --assets")
+	if o.HelmFile != "" && !slices.Contains(ids, "helm") || o.ImageArch != "" && o.HelmFile == "" {
+		return errors.New("use package helm -f with custom Helm flags")
+	}
+	if o.Assets == "" && slices.Contains(ids, "kubernetes") && (o.BaseNode == "" || o.K8sVersion == "1.34.0" && o.PatchNode == "") {
+		return errors.New("kubernetes requires --assets or --k8s-base (also --k8s-patch for 1.34.0)")
 	}
 	if e = os.MkdirAll(o.Cache, 0700); e != nil {
 		return e

@@ -1,0 +1,45 @@
+name: P9 Kubernetes
+on:
+  push:
+    branches: [p9/kubernetes-matrix]
+    paths: ['internal/plugins/kubernetes/**', 'internal/prepare/**']
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      released_binary:
+        type: boolean
+        default: true
+        description: Validate the public binary pinned by release/tag
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        version: ['1.37.4', '1.38.0']
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.4'
+      - name: Package and deploy on disposable VM
+        env:
+          P9_RELEASE: ${{ github.event_name == 'release' || inputs.released_binary || false }}
+        run: bash tests/p9/deploy.sh ${{ matrix.version }}
+      - name: Official conformance
+        run: bash tests/p9/conformance.sh ${{ matrix.version }}
+      - name: Verify complete certified subset
+        run: go run ./tests/p9 ${{ matrix.version }} evidence/junit_01.xml
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: p9-${{ matrix.runner }}-${{ matrix.version }}
+          path: evidence/
+          retention-days: 14

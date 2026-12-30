@@ -1,6 +1,6 @@
 # 离线打包
 
-下载准备机对应的 [EasyDeploy](https://github.com/feranwq/easydeploy/releases/tag/v0.8.0-rc.4)，核对文件摘要并将它命名为 easydeploy。以下命令可以在空目录执行，组件清单、上游摘要、模板和客户手册均已内置。输出目录必须不存在。
+下载准备机对应的 [EasyDeploy](https://github.com/feranwq/easydeploy/releases/tag/v0.9.0-rc.1)，核对文件摘要并将它命名为 easydeploy。以下命令可以在空目录执行，组件清单、上游摘要、模板和客户手册均已内置。输出目录必须不存在。
 
 ```sh
 chmod +x easydeploy

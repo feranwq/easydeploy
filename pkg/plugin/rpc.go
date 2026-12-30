@@ -12,6 +12,7 @@ import (
 const Version = "easydeploy.plugin/v1"
 
 type Request struct {
+	DeploymentDir                                               string `json:",omitempty"`
 	Protocol, EnvironmentID, Operation, Member, Backup, Version string
 	Deployment                                                  []byte
 	Assets                                                      map[string]string

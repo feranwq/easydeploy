@@ -1,0 +1,30 @@
+apiVersion: easydeploy.io/v1alpha1
+kind: Deployment
+metadata: {name: site-helm}
+spec:
+  nodes: [{name: control, address: localhost, transport: local}]
+  components:
+    - name: middleware
+      type: helm
+      method: helm
+      nodes: [control]
+      config:
+        namespace: middleware
+        kubeconfig: file:/etc/easydeploy/admin.kubeconfig
+        provider: bitnami
+        global:
+          imageRegistry: docker.io
+          defaultStorageClass: local-path
+          ingress:
+            enabled: true
+            domain: apps.example.com
+            ingressClassName: nginx
+            annotations: {nginx.ingress.kubernetes.io/proxy-body-size: "32m"}
+            tls: {enabled: true, secretName: apps-wildcard}
+        releases:
+          - name: web
+            chart: oci://registry-1.docker.io/bitnamicharts/nginx
+            version: 22.1.1
+            sha256: e169ab6493a76b672de1418500389b4aa61de1e62ac8b4635a1646eee51fd47b
+            values:
+              service: {type: ClusterIP}

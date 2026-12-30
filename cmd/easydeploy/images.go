@@ -50,6 +50,10 @@ func imageCommand() *cobra.Command {
 		if e != nil {
 			return e
 		}
+		if len(data) == 0 && b.Files["charts.json"] != "" {
+			fmt.Println("no images required")
+			return nil
+		}
 		var images []lockedImage
 		for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
 			p := strings.Fields(line)
