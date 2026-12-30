@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Dedicated GitHub-hosted VM only. Run two disposable systemd nodes on a private bridge.
-set -euo pipefail
+set -Eeu -o pipefail
 trap 'echo "P9 failed at line $LINENO"' ERR
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ! -e /etc/kubernetes/admin.conf ]] || exit 2
 umask 077
@@ -87,7 +87,7 @@ sed -e "s/1.34.0/$version/" -e "s/arm64/$arch/" -e "s/192.0.2.11/$ip/" -e "s/192
 plugin(){ "$ed" plugin "$@" --bundle media/dist/kubernetes.edbundle --trust media/dist/kubernetes.pub --state-dir "$work/state" --timeout 25m; }
 plugin validate
 plugin install >plan
-trap 'for n in k1 k2;do docker exec "$n" journalctl -u containerd -u kubelet -n 10 --no-pager;docker exec "$n" sh -c "grep -Ei \"error|failed|fatal|warning\" /opt/easydeploy-k8s/*.log | tail -15" || true;done' ERR
+trap 'for n in k1 k2;do docker exec "$n" journalctl -u containerd -u kubelet -n 10 --no-pager;docker exec "$n" sh -c "tail -40 /opt/easydeploy-k8s/init.log" || true;done' ERR
 plugin install --approve "$(jq -er .digest plan)"
 plugin verify
 plugin install|jq -e '.changes==0'
