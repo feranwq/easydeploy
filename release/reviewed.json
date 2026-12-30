@@ -1,8 +1,8 @@
 {
   "docs/P8-plugin.md": "a095c90467442016a2e84cfd7a642d75c9824f214d37b994a750565c48d66eb0",
-  "docs/P8-support.md": "2cb85f14855db3ef1139dca75aa1f553b2f006c87bb403a0354ae94a64e9d94f",
+  "docs/P8-support.md": "85e665f54c42ccc6bbf4cdead35e4afbdde06d9abeb501cabb51665830590942",
   "docs/P8-upgrade.md": "092df7d8569e68804da67fbb99fd0e03fb7f6e9685e250b0ad1091f75e7065c2",
-  "docs/P8.md": "eb17cf84073e37fb6c415b44a3fbc0499b0620d435e3c6518440c36376073815",
+  "docs/P8.md": "6462edbface4e8d4e2024c5af7d18e0ad5cda6a311f477d3b0b28082f9ea2b14",
   "docs/helm-charts.md": "da97446919203a84c3733a27c357dc662d05c59187d1682cf4fc99e4716320bc",
   "examples/external-db.yaml": "dea0fcdb389da093a6524603e198fdb5443d554698fa1f6a94b3b6a31bfaad41",
   "examples/ha.yaml": "4235bd237302429cc59d1bdfd21603fa129cbdcae493d8823cd921899f2b160f",

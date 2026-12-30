@@ -1,6 +1,6 @@
 # EasyDeploy
 
-[简体中文](README.md) · [Download](https://github.com/feranwq/easydeploy/releases/tag/v0.9.0-rc.1) · [Examples](examples/) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
+[简体中文](README.md) · [Download](https://github.com/feranwq/easydeploy/releases/tag/v0.9.0) · [Examples](examples/) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
 
 **Deploy Kubernetes, MySQL, Valkey and Helm applications from one executable.** Prepare a signed kit on a connected machine, carry it into an isolated network and review each change before applying it.
 
@@ -62,9 +62,9 @@ Review the plan and type `install` to confirm. In automation, review the preview
 
 Keep the configuration, credentials, controller state (by default `~/.easydeploy`) and backups outside versioned kit directories. Preserve the original paths when resuming a deployment. See [upgrades and recovery](docs/P8-upgrade.md) and [offline packaging](docs/P8-release.md).
 
-## Kubernetes and Helm in v0.9.0-rc.1
+## Kubernetes and Helm in v0.9.0
 
-The candidate retains the Kubernetes 1.34 ARM64 workflow and five packaged charts. Check [tested platforms](docs/P8-support.md) before deployment.
+This release targets new deployments. It does not import legacy installer state. It retains the Kubernetes 1.34 ARM64 workflow and five packaged charts. Check [tested platforms](docs/P8-support.md) before deployment.
 
 - **Kubernetes** selects the target node architecture independently of the controller. Use `--k8s-version 1.37.4` or `1.38.0` and `--k8s-arch amd64` or `arm64`. Prepare the matching binaries, runtime, network manifests and images. Update the example YAML's component version and every node's architecture. These versions support fresh installations. HA requires a separate TCP load balancer.
 - **Helm** accepts [Bitnami-style configuration](examples/helm-bitnami.yaml) and generic charts. Configure the registry, storage class, ingress domain, class and TLS secret once. Override individual releases as needed. Supply accessible upstream images through Docker or prepared archives. See the [chart guide](docs/helm-charts.md).

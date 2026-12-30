@@ -15,7 +15,7 @@ gh run download 52771415313 -R feranwq/easydeploy -D dist/p9-52771415313
 go run ./tests/p9 prepare dist/p9-52771415313 dist/cncf-v0.9.0-rc.1 amd64
 ```
 
-Linux 也可使用 `sha256sum -c`。已有原件时跳过下载。生成器只读取本轮审核过的证据，检查 Linux 控制端的版本和发布摘要、原始文件摘要、API Server、两个 kubelet 的版本和架构、JUnit 一致性用例以及 e2e 日志。它要求输出目录尚不存在。改用 `dist/cncf-arm64 arm64` 可复核另一架构。两组都保留备查，每个次版本选一份完整结果，切勿拼接。
+Linux 也可使用 `sha256sum -c`。已有原件时跳过下载。生成器按 tested 目录固定被测产品版本与摘要，只读取本轮审核过的证据，检查 Linux 控制端的版本和发布摘要、原始文件摘要、API Server、两个 kubelet 的版本和架构、JUnit 一致性用例以及 e2e 日志。它要求输出目录尚不存在。改用 `dist/cncf-arm64 arm64` 可复核另一架构。两组都保留备查，每个次版本选一份完整结果，切勿拼接。
 
 | 目录 | 原始结果 | 拟用 PR 标题 |
 | --- | --- | --- |

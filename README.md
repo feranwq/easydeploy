@@ -6,7 +6,7 @@
 
 下载一个可执行文件，按需制作离线包。到现场后，通过 SSH 管理主机，或用 kubeconfig 管理已有集群。部署前可以看到将要修改的内容，部署后可以用同一份配置检查状态、规划升级。
 
-[下载候选版](https://github.com/feranwq/easydeploy/releases/tag/v0.9.0-rc.1) · [离线交付手册](docs/P8.md) · [配置示例](examples/) · [实测范围](docs/P8-support.md) · [升级与恢复](docs/P8-upgrade.md)
+[下载 v0.9.0](https://github.com/feranwq/easydeploy/releases/tag/v0.9.0) · [离线交付手册](docs/P8.md) · [配置示例](examples/) · [实测范围](docs/P8-support.md) · [升级与恢复](docs/P8-upgrade.md)
 
 ## 从一台机器到一个集群
 
@@ -38,7 +38,7 @@
 
 ### 1. 在联网电脑上打包
 
-从 [GitHub Releases](https://github.com/feranwq/easydeploy/releases/tag/v0.9.0-rc.1) 下载对应平台的程序，对照 `assets.sha256` 核验后命名为 `easydeploy`。无需克隆仓库、安装 Go 或维护打包脚本。
+从 [GitHub Releases](https://github.com/feranwq/easydeploy/releases/tag/v0.9.0) 下载对应平台的程序，对照 `assets.sha256` 核验后命名为 `easydeploy`。无需克隆仓库、安装 Go 或维护打包脚本。
 
 ```sh
 chmod +x easydeploy
@@ -109,7 +109,7 @@ valkey_site status
 
 ## 选型前请确认
 
-当前发布版 `v0.9.0-rc.1` 为候选版。端到端验证主要覆盖 Debian 12 ARM64。Kubernetes 1.37.4 和 1.38.0 支持 AMD64、ARM64 全新安装。原有 ARM64 1.34.0 可升级到 1.34.3。三控制平面需提前提供独立的四层负载均衡入口。其他发行版、架构及云网络请对照[实测范围](docs/P8-support.md)评估。
+`v0.9.0` 面向新建环境。接替旧部署前请阅读[迁移评估](docs/installer-migration.md)。端到端验证主要覆盖 Debian 12 ARM64。Kubernetes 1.37.4 和 1.38.0 支持 AMD64、ARM64 全新安装。原有 ARM64 1.34.0 可升级到 1.34.3。三控制平面需提前提供独立的四层负载均衡入口。其他发行版、架构及云网络请对照[实测范围](docs/P8-support.md)评估。
 
 [MySQL 验收](docs/P5-acceptance.md) · [Kubernetes 验收](docs/P6-acceptance.md) · [离线交付验收](docs/P8-acceptance.md) · [架构设计](EasyDeploy.md) · [插件 SDK](docs/P5-plugin.md)
 
@@ -194,4 +194,4 @@ tests/smoke.sh
 ./dist/easydeploy validate -f examples/ha.yaml --json
 ```
 
-默认输出本机控制端 dist/easydeploy。ALL_LINUX=1 额外生成两个 Linux 控制端。运行时只分发适合控制机的一个文件。dist/SHA256SUMS 包含本次构建的产物摘要。默认版本 0.9.0-rc.1，可用 VERSION 覆盖。构建无需读取 installer/。
+默认输出本机控制端 dist/easydeploy。ALL_LINUX=1 额外生成两个 Linux 控制端。运行时只分发适合控制机的一个文件。dist/SHA256SUMS 包含本次构建的产物摘要。默认版本 0.9.0，可用 VERSION 覆盖。构建无需读取 installer/。

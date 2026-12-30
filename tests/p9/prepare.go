@@ -23,11 +23,11 @@ func prepare(src, out, arch string) error {
 	if err != nil {
 		return err
 	}
-	assets, err := os.ReadFile("release/assets.sha256")
+	assets, err := os.ReadFile("docs/cncf/tested/assets.sha256")
 	if err != nil {
 		return err
 	}
-	tag, err := os.ReadFile("release/tag")
+	tag, err := os.ReadFile("docs/cncf/tested/tag")
 	if err != nil {
 		return err
 	}
