@@ -105,7 +105,7 @@ valkey_site status
 
 ## Kubernetes 一致性测试
 
-[开发版 bbbd307 的实测结果](docs/P9.md)覆盖 Kubernetes 1.37.4 和 1.38.0 的 AMD64、ARM64 双节点组合，共执行 1,858 项官方一致性用例，全部通过。每组的两个节点共享一台原生架构虚拟机的内核。此结果仅适用于该测试构建，候选版的复测结果将单独记录。EasyDeploy 尚未获得 CNCF 认证。[复现与申请准备](docs/cncf/README.md)
+[v0.9.0-rc.1 发布制品的实测结果](docs/P9.md)覆盖 Kubernetes 1.37.4 和 1.38.0 的 AMD64、ARM64 双节点组合，共执行 1,858 项官方一致性用例，全部通过。每组的两个节点共享一台原生架构虚拟机的内核。测试集群可联网。EasyDeploy 尚未获得 CNCF 认证。[复现与申请准备](docs/cncf/README.md)
 
 ## 选型前请确认
 

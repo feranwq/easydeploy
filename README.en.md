@@ -76,7 +76,7 @@ The candidate retains the Kubernetes 1.34 ARM64 workflow and five packaged chart
 
 ### Kubernetes conformance testing
 
-[The recorded run](https://github.com/feranwq/easydeploy/actions/runs/52691022316) tested [source revision bbbd307](https://github.com/feranwq/easydeploy/tree/bbbd307d4cf01d45be7d8f83fa1d7e69a12fa570). Each native Ubuntu VM hosted a control plane and a worker in separate systemd containers sharing one kernel. Both nodes were schedulable. The tests had network access.
+[The recorded run](https://github.com/feranwq/easydeploy/actions/runs/52771415313) downloaded the [v0.9.0-rc.1 Linux binaries](https://github.com/feranwq/easydeploy/releases/tag/v0.9.0-rc.1) and checked each version and SHA-256 before deployment. Each native Ubuntu VM hosted a control plane and a worker in separate systemd containers sharing one kernel. Both nodes were schedulable. The tests had network access.
 
 | Kubernetes | AMD64 | ARM64 |
 | --- | --- | --- |

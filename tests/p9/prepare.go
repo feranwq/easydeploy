@@ -23,6 +23,15 @@ func prepare(src, out, arch string) error {
 	if err != nil {
 		return err
 	}
+	assets, err := os.ReadFile("release/assets.sha256")
+	if err != nil {
+		return err
+	}
+	tag, err := os.ReadFile("release/tag")
+	if err != nil {
+		return err
+	}
+	product := strings.TrimSpace(string(tag))
 	stage, err := os.MkdirTemp(filepath.Dir(out), ".p9-")
 	if err != nil {
 		return err
@@ -31,7 +40,7 @@ func prepare(src, out, arch string) error {
 	for _, version := range []string{"1.37.4", "1.38.0"} {
 		base := "p9-" + runner + "-" + version
 		files := map[string][]byte{}
-		for _, name := range []string{"server.json", "node.json", "junit_01.xml", "e2e.log"} {
+		for _, name := range []string{"controller.txt", "controller.sha256", "server.json", "node.json", "junit_01.xml", "e2e.log"} {
 			path := base + "/" + name
 			data, err := os.ReadFile(filepath.Join(src, path))
 			if err != nil {
@@ -42,6 +51,9 @@ func prepare(src, out, arch string) error {
 				return fmt.Errorf("unrecognized evidence: %s", path)
 			}
 			files[name] = data
+		}
+		if err := verifyController(files, string(assets), product, arch); err != nil {
+			return fmt.Errorf("%s: %w", base, err)
 		}
 		if err := verifyRun(files, version, arch); err != nil {
 			return fmt.Errorf("%s: %w", base, err)
@@ -55,7 +67,7 @@ func prepare(src, out, arch string) error {
 			if err != nil {
 				return err
 			}
-			files[name] = []byte(strings.NewReplacer("@VERSION@", version, "@ARCH@", arch, "@RUNNER@", runner).Replace(string(data)))
+			files[name] = []byte(strings.NewReplacer("@PRODUCT@", product, "@VERSION@", version, "@ARCH@", arch, "@RUNNER@", runner).Replace(string(data)))
 		}
 		for _, name := range []string{"README.md", "PRODUCT.yaml", "e2e.log", "junit_01.xml"} {
 			if err := os.WriteFile(filepath.Join(dest, name), files[name], 0600); err != nil {
@@ -87,6 +99,17 @@ func verifyRun(files map[string][]byte, version, arch string) error {
 	marker := fmt.Sprintf("SUCCESS! -- %d Passed | 0 Failed | 0 Pending |", count)
 	if !bytes.Contains(files["e2e.log"], []byte(marker)) || !bytes.Contains(files["e2e.log"], []byte("Test Suite Passed")) {
 		return fmt.Errorf("log does not confirm JUnit results")
+	}
+	return nil
+}
+
+func verifyController(files map[string][]byte, assets, product, arch string) error {
+	if !strings.HasPrefix(product, "v") || !strings.HasPrefix(string(files["controller.txt"]), "easydeploy "+strings.TrimPrefix(product, "v")+" protocol=") {
+		return fmt.Errorf("unexpected controller version")
+	}
+	digest := strings.Fields(string(files["controller.sha256"]))
+	if len(digest) != 2 || digest[1] != "easydeploy-linux-"+arch || !strings.Contains("\n"+assets+"\n", "\n"+digest[0]+"  "+digest[1]+"\n") {
+		return fmt.Errorf("unexpected controller digest or platform")
 	}
 	return nil
 }
