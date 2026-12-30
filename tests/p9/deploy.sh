@@ -72,6 +72,7 @@ for node in k1 k2;do
   -v /var -v /opt -v /lib/modules:/lib/modules:ro --tmpfs /run --tmpfs /tmp --security-opt seccomp=unconfined \
   --sysctl net.ipv4.ip_forward=1 ed-p9-node sh -ec 'ssh-keygen -A; mount --make-rshared /; exec /sbin/init'
  docker cp testkey.pub "$node:/root/.ssh/authorized_keys"
+ docker exec "$node" chown root:root /root/.ssh/authorized_keys
  docker exec "$node" chmod 600 /root/.ssh/authorized_keys
  for i in {1..30};do
   if docker exec "$node" systemctl is-active --quiet ssh;then break;fi
@@ -79,7 +80,7 @@ for node in k1 k2;do
  done
  addr=$(docker inspect -f '{{.NetworkSettings.Networks.p9.IPAddress}}' "$node")
  echo "$addr $(docker exec "$node" cat /etc/ssh/ssh_host_ed25519_key.pub)" >>~/.ssh/known_hosts
- ssh -o StrictHostKeyChecking=yes "root@$addr" 'uname -m; cat /proc/1/cgroup; cat /etc/machine-id'
+ ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "root@$addr" 'uname -m; cat /proc/1/cgroup; cat /etc/machine-id'
  if [[ $node == k1 ]];then ip=$addr;else worker=$addr;fi
 done
 sed -e "s/1.34.0/$version/" -e "s/arm64/$arch/" -e "s/192.0.2.11/$ip/" -e "s/192.0.2.12/$worker/" -e 's/storage: local/storage: none/' "$base/examples/kubernetes-multi.yaml" >cluster.yaml
