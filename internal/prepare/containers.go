@@ -90,6 +90,17 @@ func (b Builder) helm(ctx context.Context, dir string) error {
 }
 
 func (b Builder) kubernetes(ctx context.Context, dir string) error {
+	arch := b.K8sArch
+	if arch == "" {
+		arch = "arm64"
+	}
+	machine := map[string]string{"arm64": "aarch64", "amd64": "x86_64"}[arch]
+	if machine == "" {
+		return errors.New("invalid Kubernetes architecture")
+	}
+	if b.K8sVersion == "" {
+		b.K8sVersion = "1.34.0"
+	}
 	export := func(node, file string, args ...string) error {
 		dst := filepath.Join(dir, file)
 		if b.Assets != "" {
@@ -116,25 +127,10 @@ func (b Builder) kubernetes(ctx context.Context, dir string) error {
 				return e
 			}
 			defer r.Close()
-			if _, e = tar.NewReader(r).Next(); e != nil {
-				return e
-			}
-			_, e = io.Copy(io.Discard, r)
-			return e
+			return checkNodeArchive(r, file, arch)
 		}
 		_, e = io.ReadFull(f, make([]byte, 1))
 		return e
-	}
-	arch := b.K8sArch
-	if arch == "" {
-		arch = "arm64"
-	}
-	machine := map[string]string{"arm64": "aarch64", "amd64": "x86_64"}[arch]
-	if machine == "" {
-		return errors.New("invalid Kubernetes architecture")
-	}
-	if b.K8sVersion == "" {
-		b.K8sVersion = "1.34.0"
 	}
 	versions, err := k8s.Versions(b.K8sVersion)
 	if err != nil {
