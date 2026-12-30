@@ -69,7 +69,7 @@ eval "$(ssh-agent -s)"
 ssh-add testkey
 for node in k1 k2;do
  docker run -d --name "$node" --hostname "$node" --network p9 --privileged --cgroupns=private \
-  -v /var -v /opt -v /lib/modules:/lib/modules:ro --tmpfs /run --tmpfs /tmp --security-opt seccomp=unconfined \
+  -v "/boot/config-$(uname -r):/boot/config-$(uname -r):ro" -v /var -v /opt -v /lib/modules:/lib/modules:ro --tmpfs /run --tmpfs /tmp --security-opt seccomp=unconfined \
   --sysctl net.ipv4.ip_forward=1 ed-p9-node sh -ec 'ssh-keygen -A; mount --make-rshared /; exec /sbin/init'
  docker cp testkey.pub "$node:/root/.ssh/authorized_keys"
  docker exec "$node" chown root:root /root/.ssh/authorized_keys
@@ -87,7 +87,7 @@ sed -e "s/1.34.0/$version/" -e "s/arm64/$arch/" -e "s/192.0.2.11/$ip/" -e "s/192
 plugin(){ "$ed" plugin "$@" --bundle media/dist/kubernetes.edbundle --trust media/dist/kubernetes.pub --state-dir "$work/state" --timeout 25m; }
 plugin validate
 plugin install >plan
-trap 'for n in k1 k2;do docker exec "$n" journalctl -u containerd -u kubelet -n 10 --no-pager;docker exec "$n" sh -c "tail -40 /opt/easydeploy-k8s/init.log" || true;done' ERR
+trap 'for n in k1 k2;do docker exec "$n" journalctl -u containerd -u kubelet -n 10 --no-pager;docker exec "$n" sh -c "grep -Ei \"error|failed|fatal|warning\" /opt/easydeploy-k8s/*.log | tail -12" || true;done' ERR
 plugin install --approve "$(jq -er .digest plan)"
 plugin verify
 plugin install|jq -e '.changes==0'
