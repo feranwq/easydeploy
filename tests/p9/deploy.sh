@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dedicated GitHub-hosted VM only. The preinstalled Docker runtime is retired after packaging.
+# Dedicated GitHub-hosted VM only. Run two disposable systemd nodes on a private bridge.
 set -euo pipefail
 trap 'echo "P9 failed at line $LINENO"' ERR
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ! -e /etc/kubernetes/admin.conf ]] || exit 2
@@ -59,38 +59,40 @@ wait "$build"
 "$ed" release verify media kit/release.pub
 jq -e --arg v "$version" --arg a "$arch" '.Components.kubernetes | .Version==$v and .Targets==$a' media/release.lock.json
 cp media/dist/kubernetes.edbundle/manifest.json "$base/evidence/"
-sudo apt-get update -qq
-sudo apt-get install -y conntrack openssh-server
-sudo systemctl stop docker.socket docker containerd
-sudo mkdir -p /opt/p9-original
-for f in /etc/containerd /var/lib/containerd /etc/cni/net.d /opt/cni/bin;do
- if sudo test -e "$f";then sudo mv "$f" "/opt/p9-original/${f//\//_}";fi
-done
-for tool in kubeadm kubelet kubectl ctr crictl runc containerd;do
- for dir in /usr/local/bin /usr/local/sbin /usr/bin /usr/sbin;do
-  if [[ -e $dir/$tool ]];then sudo mv "$dir/$tool" "/opt/p9-original/${dir//\//_}-$tool";fi
- done
-done
-sudo sysctl -w net.ipv4.ip_forward=1
 sudo modprobe br_netfilter
-sudo sysctl -w net.bridge.bridge-nf-call-iptables=1
-sudo swapoff -a
-# Ephemeral root SSH restricted to the VM's own IP, with a pinned host key.
+sudo modprobe overlay
+docker build -t ed-p9-node "$base/tests/p9"
+docker network create p9
 ssh-keygen -q -t ed25519 -N '' -f testkey
-sudo mkdir -p /root/.ssh /run/sshd
-echo "from=\"$ip\",restrict $(cat testkey.pub)" |sudo tee -a /root/.ssh/authorized_keys >/dev/null
-sudo systemctl start ssh
 mkdir -p ~/.ssh
-echo "$ip $(cat /etc/ssh/ssh_host_ed25519_key.pub)" >>~/.ssh/known_hosts
 eval "$(ssh-agent -s)"
 ssh-add testkey
-sed -e "s/1.34.0/$version/" -e "s/arm64/$arch/" -e "s/192.0.2.11/$ip/" -e 's/storage: local/storage: none/' "$base/examples/kubernetes-single.yaml" >cluster.yaml
+for node in k1 k2;do
+ docker run -d --name "$node" --hostname "$node" --network p9 --privileged --cgroupns=private \
+  -v /var -v /opt -v /lib/modules:/lib/modules:ro --tmpfs /run --tmpfs /tmp --security-opt seccomp=unconfined \
+  --sysctl net.ipv4.ip_forward=1 ed-p9-node sh -ec 'ssh-keygen -A; mount --make-rshared /; exec /sbin/init'
+ docker cp testkey.pub "$node:/root/.ssh/authorized_keys"
+ docker exec "$node" chmod 600 /root/.ssh/authorized_keys
+ for i in {1..30};do
+  if docker exec "$node" systemctl is-active --quiet ssh;then break;fi
+  sleep 1
+ done
+ addr=$(docker inspect -f '{{.NetworkSettings.Networks.p9.IPAddress}}' "$node")
+ echo "$addr $(docker exec "$node" cat /etc/ssh/ssh_host_ed25519_key.pub)" >>~/.ssh/known_hosts
+ ssh -o StrictHostKeyChecking=yes "root@$addr" 'uname -m; cat /proc/1/cgroup; cat /etc/machine-id'
+ if [[ $node == k1 ]];then ip=$addr;else worker=$addr;fi
+done
+sed -e "s/1.34.0/$version/" -e "s/arm64/$arch/" -e "s/192.0.2.11/$ip/" -e "s/192.0.2.12/$worker/" -e 's/storage: local/storage: none/' "$base/examples/kubernetes-multi.yaml" >cluster.yaml
 plugin(){ "$ed" plugin "$@" --bundle media/dist/kubernetes.edbundle --trust media/dist/kubernetes.pub --state-dir "$work/state" --timeout 25m; }
 plugin validate
 plugin install >plan
-trap 'sudo journalctl -u containerd -u kubelet -n 15 --no-pager;sudo grep -Ei "error|failed|fatal|warning" /opt/easydeploy-k8s/init.log |tail -15' ERR
+trap 'for n in k1 k2;do docker exec "$n" journalctl -u containerd -u kubelet -n 10 --no-pager;docker exec "$n" sh -c "grep -Ei \"error|failed|fatal|warning\" /opt/easydeploy-k8s/*.log | tail -15" || true;done' ERR
 plugin install --approve "$(jq -er .digest plan)"
 plugin verify
 plugin install|jq -e '.changes==0'
-sudo kubectl --kubeconfig=/etc/kubernetes/admin.conf get nodes -o json |jq -e --arg a "$arch" --arg v "v$version" '[.items[].status.nodeInfo|{architecture,kubeletVersion}]|select(length==1 and .[0].architecture==$a and .[0].kubeletVersion==$v)'|tee "$base/evidence/node.json"
-sudo kubectl --kubeconfig=/etc/kubernetes/admin.conf version -o json|jq -e --arg v "v$version" '.serverVersion|select(.gitVersion==$v)'|tee "$base/evidence/server.json"
+docker exec k1 cat /etc/kubernetes/admin.conf >"$base/admin.conf"
+export KUBECONFIG="$base/admin.conf"
+install kube/usr/bin/kubectl "$base/kubectl"
+"$base/kubectl" taint node k1 node-role.kubernetes.io/control-plane-
+"$base/kubectl" get nodes -o json |jq -e --arg a "$arch" --arg v "v$version" '[.items[].status.nodeInfo|{architecture,kubeletVersion}]|select(length==2 and all(.[];.architecture==$a and .kubeletVersion==$v))'|tee "$base/evidence/node.json"
+"$base/kubectl" version -o json|jq -e --arg v "v$version" '.serverVersion|select(.gitVersion==$v)'|tee "$base/evidence/server.json"

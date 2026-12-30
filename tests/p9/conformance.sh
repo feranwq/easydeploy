@@ -4,7 +4,8 @@ set -euo pipefail
 umask 077
 export KUBECONFIG
 KUBECONFIG=$(mktemp)
-sudo cat /etc/kubernetes/admin.conf >"$KUBECONFIG"
+mv admin.conf "$KUBECONFIG"
+export PATH="$PWD:$PATH"
 diagnose(){
  ./sonobuoy status || true
  kubectl -n sonobuoy get pods || true
@@ -29,6 +30,7 @@ done
 collect(){
  grep -E '(^Ran [0-9]+ of|^FAIL!|^SUCCESS!|^Summarizing|^\[FAIL\]|^  \[FAIL\]|^Will run|^Running in parallel|^Test Suite Failed|^Test Suite Passed)' "$log" |cut -c1-350 > evidence/test-summary.txt || true
  tail -50 evidence/test-summary.txt
+ grep -E 'Failed to pull image|[Uu]nexpected error|Expected success|[Tt]imed out waiting|[Ff]ailed to create|^[[:space:]]*Error:|\[FAILED\]' "$log" |cut -c1-220|tail -80 >evidence/reasons.txt || true
 }
 trap 'collect; diagnose; rm "$KUBECONFIG" "$log"' EXIT
 for i in $(seq 1 210);do
