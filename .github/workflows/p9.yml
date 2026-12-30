@@ -2,7 +2,7 @@ name: P9 Kubernetes
 on:
   push:
     branches: [p9/kubernetes-matrix]
-    paths: ['tests/p9/**', '.github/workflows/p9.yml', 'internal/plugins/kubernetes/**', 'internal/prepare/**']
+    paths: ['internal/plugins/kubernetes/**', 'internal/prepare/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(contains(github.event.head_commit.message, '[amd64 only]') && '["ubuntu-24.04"]' || '["ubuntu-24.04","ubuntu-24.04-arm"]') }}
-        version: ${{ fromJSON(contains(github.event.head_commit.message, '[1.37 only]') && '["1.37.4"]' || '["1.37.4","1.38.0"]') }}
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        version: ['1.37.4', '1.38.0']
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     steps:
@@ -26,6 +26,8 @@ jobs:
         run: bash tests/p9/deploy.sh ${{ matrix.version }}
       - name: Official conformance
         run: bash tests/p9/conformance.sh ${{ matrix.version }}
+      - name: Verify complete certified subset
+        run: go run ./tests/p9 ${{ matrix.version }} evidence/junit_01.xml
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

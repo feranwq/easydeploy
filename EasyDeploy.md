@@ -403,6 +403,8 @@ verify: readback
 
 ### P9 · Kubernetes 多版本、双架构和一致性认证（依赖 P6、P8）
 
+[P9 部署与验收](docs/P9.md) · [双架构一致性测试](https://github.com/feranwq/easydeploy/actions/runs/52691022316)
+
 **目标**：由 EasyDeploy 在原生 Linux AMD64、ARM64 上部署上游 Kubernetes。每组测试记录版本、架构、环境、安装结果及一致性结果。首轮目标是 1.37.4、1.38.0 各两种架构，保留 1.34.0 → 1.34.3 旧包回归。版本窗口按 [CNCF 要求](https://github.com/cncf/k8s-conformance/blob/master/faq.md) 在提交前复核。
 
 | 阶段 | 实施内容 | 完成条件 |
